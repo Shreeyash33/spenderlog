@@ -1,0 +1,12 @@
+# Keep the Gradle wrapper runnable on every platform.
+* text=auto
+gradlew text eol=lf
+gradle/wrapper/gradle-wrapper.properties text eol=lf
+*.bat text eol=crlf
+
+# Binary assets
+*.png binary
+*.jpg binary
+*.jar binary
+*.keystore binary
+*.jks binary

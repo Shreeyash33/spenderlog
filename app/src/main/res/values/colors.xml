@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="ic_launcher_background">#FFFFFF</color>
+    <color name="app_window_background">#F7FCFA</color>
+
+    <!-- Widget glassmorphic card (light). A frosted near-white pane: the top edge catches the
+         light and the pane fades out towards the bottom so the wallpaper shows through. -->
+    <color name="widget_glass_top">#E0FFFFFF</color>
+    <color name="widget_glass_mid">#CCFFFFFF</color>
+    <color name="widget_glass_bottom">#B8E4EDEA</color>
+    <color name="widget_glass_edge">#26000000</color>
+
+    <!-- Glass chips (preset buttons) sitting on the card -->
+    <color name="widget_chip_top">#4DFFFFFF</color>
+    <color name="widget_chip_bottom">#26FFFFFF</color>
+
+    <color name="widget_surface">#CCFFFFFF</color>
+    <color name="widget_on_surface">#000000</color>
+    <color name="widget_muted">#2F3A37</color>
+    <color name="widget_primary">#00695C</color>
+    <color name="widget_on_primary">#FFFFFF</color>
+    <color name="widget_over">#B3261E</color>
+    <color name="widget_track">#1A000000</color>
+    <color name="widget_pressed">#1F000000</color>
+    <color name="widget_outline">#33000000</color>
+</resources>

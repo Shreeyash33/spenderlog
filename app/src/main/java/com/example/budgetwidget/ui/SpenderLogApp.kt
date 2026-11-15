@@ -1,0 +1,424 @@
+package com.example.budgetwidget.ui
+
+import android.content.Context
+import android.net.Uri
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.budgetwidget.AppContainer
+import com.example.budgetwidget.BudgetViewModel
+import com.example.budgetwidget.data.DayBudgetOverride
+import com.example.budgetwidget.data.RetentionPolicy
+import com.example.budgetwidget.data.Settings
+import com.example.budgetwidget.data.TransactionEntity
+import com.example.budgetwidget.data.decodeCsv
+import com.example.budgetwidget.data.encodeCsv
+import com.example.budgetwidget.ui.theme.AppBackground
+import com.example.budgetwidget.ui.theme.GlassPalette
+import com.example.budgetwidget.ui.theme.LocalGlassPalette
+import com.example.budgetwidget.util.dayStartMillis
+import com.example.budgetwidget.widget.updateWidget
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+
+class AppViewModel(private val container: AppContainer) : ViewModel() {
+
+    private val budgetViewModel = BudgetViewModel(container)
+
+    fun observeSettings(): Flow<Settings> = budgetViewModel.observeSettings()
+
+    fun observeTransactions(): Flow<List<TransactionEntity>> = budgetViewModel.observeTransactions()
+
+    suspend fun addTransaction(amount: Double, timestamp: Long) {
+        budgetViewModel.addTransaction(amount, timestamp)
+        refreshWidget()
+    }
+
+    suspend fun updateTransaction(id: Long, amount: Double, timestamp: Long) {
+        budgetViewModel.updateTransaction(id, amount, timestamp)
+        refreshWidget()
+    }
+
+    suspend fun deleteTransaction(t: TransactionEntity) {
+        budgetViewModel.deleteTransaction(t)
+        refreshWidget()
+    }
+
+    suspend fun getDaySum(dayStart: Long, dayEnd: Long): Double {
+        return budgetViewModel.getDaySum(dayStart, dayEnd)
+    }
+
+    suspend fun getBetween(start: Long, end: Long): List<TransactionEntity> {
+        return budgetViewModel.getBetween(start, end)
+    }
+
+    suspend fun saveCurrencySymbol(value: String) {
+        container.settingsRepository.setCurrencySymbol(value)
+        refreshWidget()
+    }
+
+    suspend fun saveBudgetMode(value: String) {
+        container.settingsRepository.setBudgetMode(value)
+        refreshWidget()
+    }
+
+    suspend fun saveBudgetLimit(value: Double) {
+        container.settingsRepository.setBudgetLimit(value)
+        refreshWidget()
+    }
+
+    suspend fun savePresets(value: String) {
+        container.settingsRepository.setPresets(value)
+        refreshWidget()
+    }
+
+    suspend fun saveNoBudgetDays(value: String) {
+        container.settingsRepository.setNoBudgetDays(value)
+        refreshWidget()
+    }
+
+    suspend fun saveWeekendDays(value: String) {
+        container.settingsRepository.setWeekendDays(value)
+        refreshWidget()
+    }
+
+    suspend fun saveWeekendNoBudget(value: Boolean) {
+        container.settingsRepository.setWeekendNoBudget(value)
+        refreshWidget()
+    }
+
+    suspend fun saveThemeMode(value: String) {
+        container.settingsRepository.setThemeMode(value)
+    }
+
+    suspend fun saveBudgetControl(value: String) {
+        container.settingsRepository.setBudgetControl(value)
+        refreshWidget()
+    }
+
+    suspend fun saveBudgetA(value: Double) {
+        container.settingsRepository.setBudgetA(value)
+        refreshWidget()
+    }
+
+    suspend fun saveBudgetB(value: Double) {
+        container.settingsRepository.setBudgetB(value)
+        refreshWidget()
+    }
+
+    suspend fun saveBudgetC(value: Double) {
+        container.settingsRepository.setBudgetC(value)
+        refreshWidget()
+    }
+
+    suspend fun saveRetentionMonths(value: Long) {
+        container.settingsRepository.setRetentionMonths(RetentionPolicy.normalizeMonths(value))
+    }
+
+    suspend fun countOlderThan(months: Long): Int {
+        val cutoff = RetentionPolicy.cutoffMillis(months, System.currentTimeMillis()) ?: return 0
+        return container.transactionDao.countOlderThan(cutoff)
+    }
+
+    /** Deletes everything past the saved retention window; returns how many rows were removed. */
+    suspend fun pruneExpiredData(): Int {
+        val months = container.settingsRepository.retentionMonths.first()
+        val removed = RetentionPolicy.pruneExpired(container.transactionDao, months)
+        if (removed > 0) refreshWidget()
+        return removed
+    }
+
+    suspend fun setDayBudgetOverride(value: Double) {
+        container.settingsRepository.setDayBudgetOverride(value)
+        refreshWidget()
+    }
+
+    fun observeDayOverride(): Flow<DayBudgetOverride?> = container.settingsRepository.dayBudgetOverride
+
+    var dataStatus by mutableStateOf<String?>(null)
+        private set
+
+    fun exportCsvTo(uri: Uri) {
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                val rows = container.transactionDao.getAll()
+                val output = container.appContext.contentResolver.openOutputStream(uri, "wt")
+                if (output == null) {
+                    dataStatus = "Export failed"
+                    return@launch
+                }
+                output.use { out ->
+                    out.write(encodeCsv(rows).toByteArray(Charsets.UTF_8))
+                    out.flush()
+                }
+                dataStatus = "Exported ${rows.size} transactions"
+            } catch (e: Exception) {
+                dataStatus = "Export failed: ${e.message}"
+            }
+        }
+    }
+
+    fun importCsvFrom(uri: Uri) {
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                val input = container.appContext.contentResolver.openInputStream(uri)
+                if (input == null) {
+                    dataStatus = "Import failed"
+                    return@launch
+                }
+                val text = input.use { it.readBytes().toString(Charsets.UTF_8) }
+                val parsed = decodeCsv(text)
+                val existing = HashSet<Pair<Long, Double>>()
+                container.transactionDao.getAll().forEach { existing.add(it.timestamp to it.amount) }
+                var imported = 0
+                var skipped = 0
+                val toInsert = mutableListOf<TransactionEntity>()
+                for ((timestamp, amount) in parsed.rows) {
+                    if (existing.contains(timestamp to amount)) {
+                        skipped++
+                    } else {
+                        existing.add(timestamp to amount)
+                        toInsert.add(TransactionEntity(amount = amount, timestamp = timestamp))
+                        imported++
+                    }
+                }
+                container.transactionDao.insertAll(toInsert)
+                val months = container.settingsRepository.retentionMonths.first()
+                val removed = RetentionPolicy.pruneExpired(container.transactionDao, months)
+                refreshWidget()
+                val removedNote = if (removed > 0) ", removed $removed old" else ""
+                dataStatus = "Imported $imported, skipped $skipped duplicate(s), ${parsed.invalid} invalid$removedNote"
+            } catch (e: Exception) {
+                dataStatus = "Import failed: ${e.message}"
+            }
+        }
+    }
+
+    private fun refreshWidget() {
+        updateWidget(container.appContext)
+    }
+
+    suspend fun getSpentToday(): Double {
+        val start = dayStartMillis(0)
+        return getDaySum(start, start + 86_400_000L - 1)
+    }
+
+    suspend fun getSpentForDay(timestamp: Long): Double {
+        val zone = java.time.ZoneId.systemDefault()
+        val date = java.time.Instant.ofEpochMilli(timestamp).atZone(zone).toLocalDate()
+        val start = date.atStartOfDay(zone).toInstant().toEpochMilli()
+        return getDaySum(start, start + 86_400_000L - 1)
+    }
+
+    companion object {
+        fun factory(context: Context): ViewModelProvider.Factory {
+            val container = AppContainer.getInstance(context)
+            return object : ViewModelProvider.Factory {
+                @Suppress("UNCHECKED_CAST")
+                override fun <T : ViewModel> create(modelClass: Class<T>): T {
+                    if (modelClass.isAssignableFrom(AppViewModel::class.java)) {
+                        return AppViewModel(container) as T
+                    }
+                    throw IllegalArgumentException("Unknown ViewModel class: ${modelClass.name}")
+                }
+            }
+        }
+    }
+}
+
+private data class NavDestination(
+    val label: String,
+    val icon: ImageVector
+)
+
+@Composable
+fun SpenderLogApp() {
+    val context = LocalContext.current
+    val factory = remember { AppViewModel.factory(context) }
+    val appViewModel: AppViewModel = viewModel(
+        factory = factory
+    )
+
+    val settings by appViewModel.observeSettings().collectAsStateWithLifecycle(
+        initialValue = Settings(
+            currencySymbol = "\u0930\u0941",
+            budgetMode = "DAILY",
+            budgetLimit = 500.0,
+            presets = "50,100,200,500",
+            installedAt = System.currentTimeMillis()
+        )
+    )
+    val transactions by appViewModel.observeTransactions().collectAsStateWithLifecycle(
+        initialValue = emptyList()
+    )
+
+    var selectedTab by rememberSaveable { mutableStateOf(0) }
+    val holder = rememberSaveableStateHolder()
+
+    AppBackground {
+        Box(modifier = Modifier.fillMaxSize()) {
+            Crossfade(
+                targetState = selectedTab,
+                animationSpec = tween(220),
+                modifier = Modifier
+                    .fillMaxSize()
+                    .windowInsetsPadding(WindowInsets.statusBars)
+            ) { tab ->
+                holder.SaveableStateProvider(tab) {
+                    when (tab) {
+                        0 -> HomeScreen(
+                            viewModel = appViewModel,
+                            settings = settings,
+                            transactions = transactions
+                        )
+                        1 -> HistoryScreen(
+                            modifier = Modifier.fillMaxSize(),
+                            viewModel = appViewModel,
+                            settings = settings,
+                            transactions = transactions
+                        )
+                        2 -> SettingsScreen(
+                            viewModel = appViewModel,
+                            settings = settings
+                        )
+                    }
+                }
+            }
+
+            GlassNavigationBar(
+                selectedTab = selectedTab,
+                onSelect = { selectedTab = it },
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .windowInsetsPadding(WindowInsets.navigationBars)
+                    .padding(horizontal = 20.dp)
+                    .padding(top = 6.dp, bottom = 12.dp)
+            )
+        }
+    }
+}
+
+@Composable
+private fun GlassNavigationBar(
+    selectedTab: Int,
+    onSelect: (Int) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val palette: GlassPalette = LocalGlassPalette.current
+    val shape = RoundedCornerShape(26.dp)
+    val destinations = remember {
+        listOf(
+            NavDestination("Home", Icons.Filled.Home),
+            NavDestination("History", Icons.Filled.DateRange),
+            NavDestination("Settings", Icons.Filled.Settings)
+        )
+    }
+
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(
+                Brush.verticalGradient(listOf(palette.cardTop, palette.cardBottom))
+            )
+            .border(
+                width = 1.dp,
+                brush = Brush.verticalGradient(
+                    listOf(palette.cardBorderTop, palette.cardBorderBottom)
+                ),
+                shape = shape
+            )
+            .padding(6.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        destinations.forEachIndexed { index, destination ->
+            val selected = index == selectedTab
+            val pillColor by animateColorAsState(
+                targetValue = if (selected) palette.pillSelected else Color.Transparent,
+                animationSpec = tween(220),
+                label = "navPill"
+            )
+            val tint by animateColorAsState(
+                targetValue = if (selected) {
+                    MaterialTheme.colorScheme.primary
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                },
+                animationSpec = tween(220),
+                label = "navTint"
+            )
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(pillColor)
+                    .clickable { onSelect(index) }
+                    .padding(vertical = 10.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Icon(
+                    imageVector = destination.icon,
+                    contentDescription = destination.label,
+                    tint = tint,
+                    modifier = Modifier.size(22.dp)
+                )
+                Spacer(modifier = Modifier.height(3.dp))
+                Text(
+                    text = destination.label,
+                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                    color = tint,
+                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium
+                )
+            }
+        }
+    }
+}

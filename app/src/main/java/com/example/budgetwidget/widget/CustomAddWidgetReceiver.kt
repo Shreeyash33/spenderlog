@@ -1,0 +1,86 @@
+package com.example.budgetwidget.widget
+
+import android.app.PendingIntent
+import android.appwidget.AppWidgetManager
+import android.appwidget.AppWidgetProvider
+import android.content.Context
+import android.content.Intent
+import android.os.Bundle
+import android.view.View
+import android.widget.RemoteViews
+import com.example.budgetwidget.R
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+
+class CustomAddWidgetReceiver : AppWidgetProvider() {
+
+    override fun onUpdate(
+        context: Context,
+        appWidgetManager: AppWidgetManager,
+        appWidgetIds: IntArray
+    ) {
+        val pendingResult = goAsync()
+        CoroutineScope(Dispatchers.IO).launch {
+            try {
+                refreshAllWidgets(context)
+            } finally {
+                pendingResult.finish()
+            }
+        }
+    }
+
+    override fun onAppWidgetOptionsChanged(
+        context: Context,
+        appWidgetManager: AppWidgetManager,
+        appWidgetId: Int,
+        newOptions: Bundle
+    ) {
+        val pendingResult = goAsync()
+        CoroutineScope(Dispatchers.IO).launch {
+            try {
+                refreshAllWidgets(context)
+            } finally {
+                pendingResult.finish()
+            }
+        }
+    }
+}
+
+internal fun refreshCustomAddWidgets(
+    context: Context,
+    manager: AppWidgetManager,
+    data: WidgetData
+) {
+    for (id in widgetIdsFor(context, manager, CustomAddWidgetReceiver::class.java)) {
+        manager.updateAppWidget(id, buildCustomAddWidget(context, manager, id, data))
+    }
+}
+
+private fun buildCustomAddWidget(
+    context: Context,
+    manager: AppWidgetManager,
+    appWidgetId: Int,
+    data: WidgetData
+): RemoteViews {
+    val w = widgetWidthDp(manager, appWidgetId)
+    val h = widgetHeightDp(manager, appWidgetId)
+    val layout = when {
+        w >= 200 && h >= 60 -> R.layout.custom_add_widget_wide
+        w >= 120 && h < 60 -> R.layout.custom_add_widget_2x1
+        else -> R.layout.custom_add_widget
+    }
+    val views = RemoteViews(context.packageName, layout)
+    val intent = Intent(context, QuickInputActivity::class.java)
+    val pendingIntent = PendingIntent.getActivity(
+        context,
+        CUSTOM_ADD_REQUEST_CODE,
+        intent,
+        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+    )
+    views.setOnClickPendingIntent(R.id.widget_custom_add_root, pendingIntent)
+    applyWidgetBackground(views, widgetCustomColorArgb(context, data.settings))
+    return views
+}
+
+private const val CUSTOM_ADD_REQUEST_CODE = 5100

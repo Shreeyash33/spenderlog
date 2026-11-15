@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="app_window_background">#0A1110</color>
+    <!-- Widget glassmorphic card (dark). A smoked-glass pane: translucent enough for the wallpaper
+         to glow through, with a faint light rim so the pane still reads against a dark backdrop. -->
+    <color name="widget_glass_top">#D92A3231</color>
+    <color name="widget_glass_mid">#BF202725</color>
+    <color name="widget_glass_bottom">#A6171D1C</color>
+    <color name="widget_glass_edge">#3DFFFFFF</color>
+
+    <!-- Glass chips (preset buttons) sitting on the card -->
+    <color name="widget_chip_top">#1FFFFFFF</color>
+    <color name="widget_chip_bottom">#12FFFFFF</color>
+
+    <color name="widget_surface">#BF202725</color>
+    <color name="widget_on_surface">#FFFFFF</color>
+    <color name="widget_muted">#C2CFCB</color>
+    <color name="widget_primary">#80D4C4</color>
+    <color name="widget_on_primary">#00382F</color>
+    <color name="widget_over">#FFB4AB</color>
+    <color name="widget_track">#1FFFFFFF</color>
+    <color name="widget_pressed">#33FFFFFF</color>
+    <color name="widget_outline">#33FFFFFF</color>
+</resources>

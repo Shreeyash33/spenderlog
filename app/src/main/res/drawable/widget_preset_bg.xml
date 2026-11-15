@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Glass chip for a preset/budget button. Sits on top of the glass card, so it is a lighter
+  translucent pane with its own hairline edge; pressing it brightens the pane instead of flashing
+  a flat colour, which keeps the glass illusion. Colours come from values/ and values-night/.
+-->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_pressed="true">
+        <shape android:shape="rectangle">
+            <solid android:color="@color/widget_pressed" />
+            <corners android:radius="14dp" />
+            <stroke
+                android:width="1dp"
+                android:color="@color/widget_outline" />
+        </shape>
+    </item>
+    <item>
+        <shape android:shape="rectangle">
+            <gradient
+                android:angle="270"
+                android:startColor="@color/widget_chip_top"
+                android:endColor="@color/widget_chip_bottom"
+                android:type="linear" />
+            <corners android:radius="14dp" />
+            <stroke
+                android:width="1dp"
+                android:color="@color/widget_outline" />
+        </shape>
+    </item>
+</selector>
