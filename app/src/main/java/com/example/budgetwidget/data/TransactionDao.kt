@@ -40,6 +40,18 @@ interface TransactionDao {
     @Query("SELECT COUNT(*) FROM transactions WHERE timestamp < :cutoff")
     suspend fun countOlderThan(cutoff: Long): Int
 
+    @Query("DELETE FROM transactions")
+    suspend fun deleteAll(): Int
+
+    @Query("SELECT COUNT(*) FROM transactions")
+    suspend fun countAll(): Int
+
+    @Query("DELETE FROM transactions WHERE timestamp BETWEEN :start AND :end")
+    suspend fun deleteBetween(start: Long, end: Long): Int
+
+    @Query("SELECT COUNT(*) FROM transactions WHERE timestamp BETWEEN :start AND :end")
+    suspend fun countBetween(start: Long, end: Long): Int
+
     @Insert
     suspend fun insertAll(items: List<TransactionEntity>)
 }

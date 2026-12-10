@@ -1,6 +1,8 @@
 package com.example.budgetwidget.ui
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -23,6 +25,7 @@ import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -30,6 +33,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -39,20 +44,24 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.example.budgetwidget.data.SavingsEntity
 import com.example.budgetwidget.data.Settings
 import com.example.budgetwidget.data.TransactionEntity
 import com.example.budgetwidget.ui.theme.GlassCard
 import com.example.budgetwidget.ui.theme.GlassDivider
 import com.example.budgetwidget.ui.theme.GlassHeader
 import com.example.budgetwidget.ui.theme.GlassPanel
+import com.example.budgetwidget.util.formatDateTime
 import com.example.budgetwidget.util.formatMoney
 import com.example.budgetwidget.util.formatTime
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import java.time.Instant
 import java.time.LocalDate
 import java.time.YearMonth
@@ -79,12 +88,64 @@ private val dayRowFormatter = DateTimeFormatter.ofPattern("EEE d MMM", historyLo
 private val monthHeaderFormatter = DateTimeFormatter.ofPattern("MMMM yyyy", historyLocale)
 private val modalTitleFormatter = DateTimeFormatter.ofPattern("d MMMM yyyy", historyLocale)
 
+private sealed interface HistoryDeleteTarget {
+    data class Day(val date: LocalDate) : HistoryDeleteTarget
+    data class Month(val yearMonth: YearMonth) : HistoryDeleteTarget
+}
+
+/** Inclusive millis range for the target, honouring the device time zone. */
+private fun HistoryDeleteTarget.inclusiveRangeMillis(zone: ZoneId): Pair<Long, Long> = when (this) {
+    is HistoryDeleteTarget.Day -> {
+        val start = date.atStartOfDay(zone).toInstant().toEpochMilli()
+        val end = date.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli() - 1
+        start to end
+    }
+    is HistoryDeleteTarget.Month -> {
+        val start = yearMonth.atDay(1).atStartOfDay(zone).toInstant().toEpochMilli()
+        val end = yearMonth.plusMonths(1).atDay(1).atStartOfDay(zone).toInstant().toEpochMilli() - 1
+        start to end
+    }
+}
+
+/**
+ * Fires [onLongPress] after a 2-second press, cancelling on release or movement.
+ *
+ * [fired] is reset on every new down and set when the long press actually fires so
+ * the row's normal `clickable` lambda can ignore (and clear) the trailing tap.
+ */
+private fun Modifier.historyLongPress(
+    fired: MutableState<Boolean>,
+    onLongPress: () -> Unit
+): Modifier = pointerInput(Unit) {
+    val moveThreshold = viewConfiguration.touchSlop * 2f
+    awaitEachGesture {
+        val down = awaitFirstDown(requireUnconsumed = false)
+        fired.value = false
+        val timedOut = withTimeoutOrNull(2000L) {
+            while (true) {
+                val event = awaitPointerEvent()
+                val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                if (!change.pressed) break
+                val dx = change.position.x - down.position.x
+                val dy = change.position.y - down.position.y
+                if (dx * dx + dy * dy > moveThreshold * moveThreshold) break
+            }
+            Unit
+        } == null
+        if (timedOut) {
+            fired.value = true
+            onLongPress()
+        }
+    }
+}
+
 @Composable
 fun HistoryScreen(
     modifier: Modifier,
     viewModel: AppViewModel,
     settings: Settings,
-    transactions: List<TransactionEntity>
+    transactions: List<TransactionEntity>,
+    savings: List<SavingsEntity>
 ) {
     val zone = ZoneId.systemDefault()
     val monthEntries: List<MonthEntry> = remember(transactions) {
@@ -115,15 +176,37 @@ fun HistoryScreen(
     var selectedDayIso by rememberSaveable { mutableStateOf<String?>(null) }
     var editingTransaction by remember { mutableStateOf<TransactionEntity?>(null) }
     var deletingTransaction by remember { mutableStateOf<TransactionEntity?>(null) }
+    var editingSaving by remember { mutableStateOf<SavingsEntity?>(null) }
+    var deletingSaving by remember { mutableStateOf<SavingsEntity?>(null) }
+    var addingSaving by remember { mutableStateOf(false) }
+    var pendingHistoryDelete by remember { mutableStateOf<HistoryDeleteTarget?>(null) }
+    var pendingDeleteCount by remember { mutableStateOf<Int?>(null) }
+    var pendingDeleteTotal by remember { mutableStateOf(0.0) }
     val scope = rememberCoroutineScope()
-    val allTimeTotal = remember(transactions) { transactions.sumOf { it.amount } }
-    val subtitle = when {
-        transactions.isEmpty() -> "Every spend you log lands here"
-        transactions.size == 1 -> "1 transaction · ${settings.currencySymbol} ${formatMoney(allTimeTotal)} in total"
-        else -> "${transactions.size} transactions · ${settings.currencySymbol} ${formatMoney(allTimeTotal)} in total"
+
+    LaunchedEffect(pendingHistoryDelete) {
+        val target = pendingHistoryDelete
+        if (target == null) {
+            pendingDeleteCount = null
+            pendingDeleteTotal = 0.0
+            return@LaunchedEffect
+        }
+        val (start, end) = target.inclusiveRangeMillis(zone)
+        pendingDeleteCount = viewModel.countDataInRange(start, end)
+        pendingDeleteTotal = transactions.filter { it.timestamp in start..end }.sumOf { it.amount } +
+            savings.filter { it.timestamp in start..end }.sumOf { it.amount }
     }
 
-    if (monthEntries.isEmpty()) {
+    val allTimeTotal = remember(transactions, savings) {
+        transactions.sumOf { it.amount } + savings.sumOf { it.amount }
+    }
+    val recordCount = transactions.size + savings.size
+    val subtitle = when {
+        recordCount == 0 -> "Every spend and saving you log lands here"
+        else -> "$recordCount entries · ${settings.currencySymbol} ${formatMoney(allTimeTotal)} in total"
+    }
+
+    if (monthEntries.isEmpty() && savings.isEmpty()) {
         Box(
             modifier = modifier.fillMaxSize(),
             contentAlignment = Alignment.Center
@@ -149,35 +232,56 @@ fun HistoryScreen(
                 )
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
-                    text = "Add a spend from a widget or Quick Input and it will show up here.",
+                    text = "Add a spend from a widget, or save money here. Both show up in this tab.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+                Spacer(modifier = Modifier.height(16.dp))
+                Button(onClick = { addingSaving = true }) {
+                    Text("Add savings")
+                }
             }
         }
     } else {
         LazyColumn(
             modifier = modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 120.dp),
+            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             item {
                 GlassHeader(title = "History", subtitle = subtitle)
             }
+            item(key = "savings") {
+                SavingsCard(
+                    settings = settings,
+                    savings = savings.sortedByDescending { it.timestamp },
+                    onAdd = { addingSaving = true },
+                    onEdit = { editingSaving = it },
+                    onDelete = { deletingSaving = it }
+                )
+            }
             monthEntries.forEach { month ->
                 val monthKey = month.yearMonth.toString()
                 val isExpanded = monthKey in expandedMonths
                 item(key = "month-$monthKey") {
+                    val monthLongPressFired = remember { mutableStateOf(false) }
                     GlassCard(contentPadding = PaddingValues(0.dp)) {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .historyLongPress(monthLongPressFired) {
+                                    pendingHistoryDelete = HistoryDeleteTarget.Month(month.yearMonth)
+                                }
                                 .clickable {
-                                    expandedMonthsCsv = (if (isExpanded) {
-                                        expandedMonths - monthKey
+                                    if (monthLongPressFired.value) {
+                                        monthLongPressFired.value = false
                                     } else {
-                                        expandedMonths + monthKey
-                                    }).joinToString(",")
+                                        expandedMonthsCsv = (if (isExpanded) {
+                                            expandedMonths - monthKey
+                                        } else {
+                                            expandedMonths + monthKey
+                                        }).joinToString(",")
+                                    }
                                 }
                                 .padding(horizontal = 20.dp, vertical = 16.dp),
                             verticalAlignment = Alignment.CenterVertically
@@ -213,10 +317,20 @@ fun HistoryScreen(
                         if (isExpanded) {
                             GlassDivider(modifier = Modifier.padding(horizontal = 20.dp))
                             month.days.forEachIndexed { index, day ->
+                                val dayLongPressFired = remember { mutableStateOf(false) }
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .clickable { selectedDayIso = day.date.toString() }
+                                        .historyLongPress(dayLongPressFired) {
+                                            pendingHistoryDelete = HistoryDeleteTarget.Day(day.date)
+                                        }
+                                        .clickable {
+                                            if (dayLongPressFired.value) {
+                                                dayLongPressFired.value = false
+                                            } else {
+                                                selectedDayIso = day.date.toString()
+                                            }
+                                        }
                                         .padding(horizontal = 20.dp, vertical = 13.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
@@ -402,5 +516,207 @@ fun HistoryScreen(
                 TextButton(onClick = { deletingTransaction = null }) { Text("Back") }
             }
         )
+    }
+
+    pendingHistoryDelete?.let { target ->
+        val (start, end) = target.inclusiveRangeMillis(zone)
+        val count = pendingDeleteCount
+        AlertDialog(
+            onDismissRequest = { pendingHistoryDelete = null },
+            shape = RoundedCornerShape(24.dp),
+            containerColor = MaterialTheme.colorScheme.surface,
+            title = {
+                Text(
+                    when (target) {
+                        is HistoryDeleteTarget.Day -> "Delete this day's data permanently?"
+                        is HistoryDeleteTarget.Month -> "Delete this month's data permanently?"
+                    }
+                )
+            },
+            text = {
+                Text(
+                    when {
+                        count == null -> "Checking how much data is in this range..."
+                        count == 0 -> "There are no entries in this range. Nothing will be deleted."
+                        else -> {
+                            val noun = if (count == 1) "record" else "records"
+                            val totalPart = if (pendingDeleteTotal != 0.0) {
+                                " totalling ${settings.currencySymbol} ${formatMoney(pendingDeleteTotal)}"
+                            } else {
+                                ""
+                            }
+                            "This will permanently delete $count $noun$totalPart. This action cannot be undone."
+                        }
+                    }
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = count != null,
+                    onClick = {
+                        scope.launch {
+                            if ((pendingDeleteCount ?: 0) > 0) {
+                                viewModel.deleteDataInRange(start, end)
+                            }
+                            pendingHistoryDelete = null
+                            selectedDayIso = null
+                            editingTransaction = null
+                            deletingTransaction = null
+                            editingSaving = null
+                            deletingSaving = null
+                        }
+                    },
+                    colors = ButtonDefaults.textButtonColors(
+                        contentColor = MaterialTheme.colorScheme.error
+                    )
+                ) { Text("Confirm") }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingHistoryDelete = null }) { Text("Cancel") }
+            }
+        )
+    }
+
+    if (addingSaving) {
+        SavingsEntryDialog(
+            saving = null,
+            onDismiss = { addingSaving = false },
+            onSave = { _, amount, timestamp ->
+                scope.launch {
+                    viewModel.addSavings(amount, timestamp)
+                    addingSaving = false
+                }
+            }
+        )
+    }
+
+    editingSaving?.let { saving ->
+        SavingsEntryDialog(
+            saving = saving,
+            onDismiss = { editingSaving = null },
+            onSave = { id, amount, timestamp ->
+                scope.launch {
+                    viewModel.updateSavings(id, amount, timestamp)
+                    editingSaving = null
+                }
+            },
+            onDelete = {
+                scope.launch {
+                    viewModel.deleteSavings(saving)
+                    editingSaving = null
+                }
+            }
+        )
+    }
+
+    deletingSaving?.let { saving ->
+        AlertDialog(
+            onDismissRequest = { deletingSaving = null },
+            shape = RoundedCornerShape(24.dp),
+            containerColor = MaterialTheme.colorScheme.surface,
+            title = { Text("Delete savings") },
+            text = {
+                Text(
+                    "Delete ${settings.currencySymbol}${formatMoney(saving.amount)} saved at " +
+                        "${formatDateTime(saving.timestamp)}?"
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        scope.launch {
+                            viewModel.deleteSavings(saving)
+                            deletingSaving = null
+                        }
+                    },
+                    colors = ButtonDefaults.textButtonColors(
+                        contentColor = MaterialTheme.colorScheme.error
+                    )
+                ) { Text("Delete") }
+            },
+            dismissButton = {
+                TextButton(onClick = { deletingSaving = null }) { Text("Back") }
+            }
+        )
+    }
+}
+
+@Composable
+private fun SavingsCard(
+    settings: Settings,
+    savings: List<SavingsEntity>,
+    onAdd: () -> Unit,
+    onEdit: (SavingsEntity) -> Unit,
+    onDelete: (SavingsEntity) -> Unit
+) {
+    GlassCard {
+        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "Savings",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Text(
+                    text = if (savings.size == 1) "1 saving" else "${savings.size} savings",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            Text(
+                text = "${settings.currencySymbol} ${formatMoney(savings.sumOf { it.amount })}",
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.primary
+            )
+        }
+        Spacer(modifier = Modifier.height(10.dp))
+        if (savings.isEmpty()) {
+            Text(
+                text = "No savings recorded yet. Add an amount to start tracking money you set aside.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        } else {
+            Column(modifier = Modifier.heightIn(max = 260.dp).verticalScroll(rememberScrollState())) {
+                savings.forEachIndexed { index, saving ->
+                    if (index > 0) GlassDivider()
+                    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Column(modifier = Modifier.weight(1f).padding(vertical = 6.dp)) {
+                            Text(
+                                text = "${settings.currencySymbol} ${formatMoney(saving.amount)}",
+                                style = MaterialTheme.typography.bodyLarge,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = formatDateTime(saving.timestamp),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        IconButton(onClick = { onEdit(saving) }, modifier = Modifier.size(38.dp)) {
+                            Icon(
+                                imageVector = Icons.Outlined.Edit,
+                                contentDescription = "Edit savings",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(19.dp)
+                            )
+                        }
+                        IconButton(onClick = { onDelete(saving) }, modifier = Modifier.size(38.dp)) {
+                            Icon(
+                                imageVector = Icons.Outlined.DeleteOutline,
+                                contentDescription = "Delete savings",
+                                tint = MaterialTheme.colorScheme.error,
+                                modifier = Modifier.size(19.dp)
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        Spacer(modifier = Modifier.height(10.dp))
+        Button(onClick = onAdd, modifier = Modifier.fillMaxWidth()) {
+            Text("Add savings")
+        }
     }
 }

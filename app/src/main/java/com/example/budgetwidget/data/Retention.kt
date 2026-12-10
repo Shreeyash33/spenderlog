@@ -86,4 +86,15 @@ object RetentionPolicy {
         val cutoff = cutoffMillis(months, nowMillis) ?: return 0
         return dao.deleteOlderThan(cutoff)
     }
+
+    /** Prunes both expenditure and savings, returning the combined number of removed records. */
+    suspend fun pruneExpired(
+        transactionDao: TransactionDao,
+        savingsDao: SavingsDao,
+        months: Long,
+        nowMillis: Long = System.currentTimeMillis()
+    ): Int {
+        val cutoff = cutoffMillis(months, nowMillis) ?: return 0
+        return transactionDao.deleteOlderThan(cutoff) + savingsDao.deleteOlderThan(cutoff)
+    }
 }

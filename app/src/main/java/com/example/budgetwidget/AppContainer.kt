@@ -6,6 +6,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import com.example.budgetwidget.data.AppDatabase
 import com.example.budgetwidget.data.Settings
+import com.example.budgetwidget.data.SavingsDao
+import com.example.budgetwidget.data.SavingsEntity
 import com.example.budgetwidget.data.SettingsRepository
 import com.example.budgetwidget.data.TransactionDao
 import com.example.budgetwidget.data.TransactionEntity
@@ -21,6 +23,10 @@ class AppContainer(context: Context) {
 
     val transactionDao: TransactionDao by lazy {
         database.transactionDao()
+    }
+
+    val savingsDao: SavingsDao by lazy {
+        database.savingsDao()
     }
 
     val settingsRepository: SettingsRepository by lazy {
@@ -56,6 +62,24 @@ class BudgetViewModel(private val container: AppContainer) : ViewModel() {
     fun observeSettings(): Flow<Settings> = container.settingsRepository.observeSettings()
 
     fun observeTransactions(): Flow<List<TransactionEntity>> = container.transactionDao.observeAll()
+
+    fun observeSavings(): Flow<List<SavingsEntity>> = container.savingsDao.observeAll()
+
+    suspend fun addSavings(amount: Double, timestamp: Long) {
+        container.savingsDao.insert(
+            SavingsEntity(amount = amount, timestamp = timestamp)
+        )
+    }
+
+    suspend fun updateSavings(id: Long, amount: Double, timestamp: Long) {
+        container.savingsDao.update(
+            SavingsEntity(id = id, amount = amount, timestamp = timestamp)
+        )
+    }
+
+    suspend fun deleteSavings(saving: SavingsEntity) {
+        container.savingsDao.delete(saving)
+    }
 
     suspend fun addTransaction(amount: Double, timestamp: Long) {
         container.transactionDao.insert(

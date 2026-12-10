@@ -69,14 +69,17 @@ fun dayBudget(
         .toInstant()
         .toEpochMilli()
     if (dayStart + 86_400_000L - 1 < installStart) return 0.0
-    if (settings.budgetControl == "OVERRIDE" && override != null && override.dayStart == dayStart) {
+    val mode = BudgetMode.fromString(settings.budgetMode)
+    val overrideStart = periodStartMillis(mode.name, dayStart)
+    if (settings.budgetControl == "OVERRIDE" && override != null &&
+        override.dayStart in overrideStart..dayStart
+    ) {
         return override.value
     }
     val date = Instant.ofEpochMilli(dayStart).atZone(zone).toLocalDate()
     if (isNoBudgetDay(date, settings.noBudgetDays, settings.weekendNoBudget, settings.weekendDays)) {
         return 0.0
     }
-    val mode = BudgetMode.fromString(settings.budgetMode)
     val base = baseDailyBudget(mode, settings, installed, date)
     if (dayStart < installStart) {
         return if (mode == BudgetMode.DAILY) base else 0.0

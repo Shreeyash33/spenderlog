@@ -35,6 +35,8 @@ class PaletteWidgetReceiver : AppWidgetProvider() {
         appWidgetId: Int,
         newOptions: Bundle
     ) {
+        // Persist synchronously: the refresh below re-reads options on a background thread.
+        appWidgetManager.updateAppWidgetOptions(appWidgetId, newOptions)
         val pendingResult = goAsync()
         CoroutineScope(Dispatchers.IO).launch {
             try {

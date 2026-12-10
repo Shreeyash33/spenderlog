@@ -37,6 +37,8 @@ class BudgetSetterWidgetReceiver : AppWidgetProvider() {
         appWidgetId: Int,
         newOptions: android.os.Bundle
     ) {
+        // Persist synchronously: the refresh below re-reads options on a background thread.
+        appWidgetManager.updateAppWidgetOptions(appWidgetId, newOptions)
         val pendingResult = goAsync()
         CoroutineScope(Dispatchers.IO).launch {
             try {
@@ -111,8 +113,15 @@ private fun buildBudgetSetterWidget(
         R.id.widget_budget_title,
         "BUDGET SETTER (${data.settings.currencySymbol})"
     )
-    val sizePx = widgetSizePx(context, manager, appWidgetId)
-    populateButtonWidget(context, views, rowIds, specs, sizePx)
+    val sizeDp = widgetSizeDp(manager, appWidgetId, BUDGET_SETTER_FALLBACK_DP)
+    populateButtonWidget(
+        context,
+        views,
+        rowIds,
+        specs,
+        sizeDp,
+        data.settings.widgetButtonWidthDp to data.settings.widgetButtonHeightDp
+    )
     applyWidgetBackground(views, widgetCustomColorArgb(context, data.settings))
     return views
 }

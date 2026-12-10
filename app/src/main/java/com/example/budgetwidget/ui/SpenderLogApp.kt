@@ -2,9 +2,15 @@ package com.example.budgetwidget.ui
 
 import android.content.Context
 import android.net.Uri
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -14,6 +20,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -21,13 +28,20 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Widgets
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -56,11 +70,13 @@ import com.example.budgetwidget.AppContainer
 import com.example.budgetwidget.BudgetViewModel
 import com.example.budgetwidget.data.DayBudgetOverride
 import com.example.budgetwidget.data.RetentionPolicy
+import com.example.budgetwidget.data.SavingsEntity
 import com.example.budgetwidget.data.Settings
 import com.example.budgetwidget.data.TransactionEntity
 import com.example.budgetwidget.data.decodeCsv
 import com.example.budgetwidget.data.encodeCsv
 import com.example.budgetwidget.ui.theme.AppBackground
+import com.example.budgetwidget.ui.theme.GlassDivider
 import com.example.budgetwidget.ui.theme.GlassPalette
 import com.example.budgetwidget.ui.theme.LocalGlassPalette
 import com.example.budgetwidget.util.dayStartMillis
@@ -77,6 +93,20 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
     fun observeSettings(): Flow<Settings> = budgetViewModel.observeSettings()
 
     fun observeTransactions(): Flow<List<TransactionEntity>> = budgetViewModel.observeTransactions()
+
+    fun observeSavings(): Flow<List<SavingsEntity>> = budgetViewModel.observeSavings()
+
+    suspend fun addSavings(amount: Double, timestamp: Long) {
+        budgetViewModel.addSavings(amount, timestamp)
+    }
+
+    suspend fun updateSavings(id: Long, amount: Double, timestamp: Long) {
+        budgetViewModel.updateSavings(id, amount, timestamp)
+    }
+
+    suspend fun deleteSavings(saving: SavingsEntity) {
+        budgetViewModel.deleteSavings(saving)
+    }
 
     suspend fun addTransaction(amount: Double, timestamp: Long) {
         budgetViewModel.addTransaction(amount, timestamp)
@@ -104,6 +134,14 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
     suspend fun saveCurrencySymbol(value: String) {
         container.settingsRepository.setCurrencySymbol(value)
         refreshWidget()
+    }
+
+    suspend fun saveProfileName(value: String) {
+        container.settingsRepository.setProfileName(value)
+    }
+
+    suspend fun saveTrackingStartDate(millis: Long) {
+        container.settingsRepository.setTrackingStartDate(millis)
     }
 
     suspend fun saveBudgetMode(value: String) {
@@ -164,17 +202,57 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
         container.settingsRepository.setRetentionMonths(RetentionPolicy.normalizeMonths(value))
     }
 
-    suspend fun countOlderThan(months: Long): Int {
-        val cutoff = RetentionPolicy.cutoffMillis(months, System.currentTimeMillis()) ?: return 0
-        return container.transactionDao.countOlderThan(cutoff)
+    suspend fun saveReminderEnabled(value: Boolean) {
+        container.settingsRepository.setReminderEnabled(value)
     }
 
-    /** Deletes everything past the saved retention window; returns how many rows were removed. */
+    suspend fun countOlderThan(months: Long): Int {
+        val cutoff = RetentionPolicy.cutoffMillis(months, System.currentTimeMillis()) ?: return 0
+        return container.transactionDao.countOlderThan(cutoff) +
+            container.savingsDao.countOlderThan(cutoff)
+    }
+
+    /** Deletes everything past the saved retention window; returns how many records were removed. */
     suspend fun pruneExpiredData(): Int {
         val months = container.settingsRepository.retentionMonths.first()
-        val removed = RetentionPolicy.pruneExpired(container.transactionDao, months)
+        val removed = RetentionPolicy.pruneExpired(
+            container.transactionDao,
+            container.savingsDao,
+            months
+        )
         if (removed > 0) refreshWidget()
         return removed
+    }
+
+    suspend fun countAllData(): Int =
+        container.transactionDao.countAll() + container.savingsDao.countAll()
+
+    suspend fun countDataInRange(start: Long, end: Long): Int =
+        container.transactionDao.countBetween(start, end) +
+            container.savingsDao.countBetween(start, end)
+
+    /** Deletes every expenditure and saving; returns how many records were removed. */
+    suspend fun deleteAllData(): Int {
+        val removed = container.transactionDao.deleteAll() + container.savingsDao.deleteAll()
+        if (removed > 0) refreshWidget()
+        dataStatus = "Deleted $removed ${recordNoun(removed)}"
+        return removed
+    }
+
+    /** Deletes expenditure and savings in an inclusive millisecond range. */
+    suspend fun deleteDataInRange(start: Long, end: Long): Int {
+        val removed = container.transactionDao.deleteBetween(start, end) +
+            container.savingsDao.deleteBetween(start, end)
+        if (removed > 0) refreshWidget()
+        dataStatus = "Deleted $removed ${recordNoun(removed)}"
+        return removed
+    }
+
+    private fun recordNoun(count: Int): String = if (count == 1) "record" else "records"
+
+    suspend fun saveWidgetButtonSize(widthDp: Int, heightDp: Int) {
+        container.settingsRepository.setWidgetButtonSize(widthDp, heightDp)
+        refreshWidget()
     }
 
     suspend fun setDayBudgetOverride(value: Double) {
@@ -233,7 +311,11 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
                 }
                 container.transactionDao.insertAll(toInsert)
                 val months = container.settingsRepository.retentionMonths.first()
-                val removed = RetentionPolicy.pruneExpired(container.transactionDao, months)
+                val removed = RetentionPolicy.pruneExpired(
+                    container.transactionDao,
+                    container.savingsDao,
+                    months
+                )
                 refreshWidget()
                 val removedNote = if (removed > 0) ", removed $removed old" else ""
                 dataStatus = "Imported $imported, skipped $skipped duplicate(s), ${parsed.invalid} invalid$removedNote"
@@ -300,18 +382,34 @@ fun SpenderLogApp() {
     val transactions by appViewModel.observeTransactions().collectAsStateWithLifecycle(
         initialValue = emptyList()
     )
+    val savings by appViewModel.observeSavings().collectAsStateWithLifecycle(
+        initialValue = emptyList()
+    )
 
     var selectedTab by rememberSaveable { mutableStateOf(0) }
+    var drawerOpen by rememberSaveable { mutableStateOf(false) }
     val holder = rememberSaveableStateHolder()
 
+    BackHandler(enabled = drawerOpen) { drawerOpen = false }
+
     AppBackground {
-        Box(modifier = Modifier.fillMaxSize()) {
+        Column(modifier = Modifier.fillMaxSize()) {
+            GlassNavigationBar(
+                selectedTab = selectedTab,
+                onSelect = { selectedTab = it },
+                onOpenMenu = { drawerOpen = true },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .windowInsetsPadding(WindowInsets.statusBars)
+            )
+
             Crossfade(
                 targetState = selectedTab,
                 animationSpec = tween(220),
                 modifier = Modifier
-                    .fillMaxSize()
-                    .windowInsetsPadding(WindowInsets.statusBars)
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .windowInsetsPadding(WindowInsets.navigationBars)
             ) { tab ->
                 holder.SaveableStateProvider(tab) {
                     when (tab) {
@@ -324,25 +422,66 @@ fun SpenderLogApp() {
                             modifier = Modifier.fillMaxSize(),
                             viewModel = appViewModel,
                             settings = settings,
+                            transactions = transactions,
+                            savings = savings
+                        )
+                        2 -> WidgetsScreen(
+                            modifier = Modifier.fillMaxSize(),
+                            settings = settings,
                             transactions = transactions
                         )
-                        2 -> SettingsScreen(
+                        3 -> GuideScreen(
+                            modifier = Modifier.fillMaxSize(),
+                            viewModel = appViewModel,
+                            settings = settings
+                        )
+                        4 -> ProfileScreen(
+                            modifier = Modifier.fillMaxSize(),
+                            viewModel = appViewModel,
+                            settings = settings,
+                            transactions = transactions
+                        )
+                        5 -> SettingsScreen(
                             viewModel = appViewModel,
                             settings = settings
                         )
                     }
                 }
             }
+        }
 
-            GlassNavigationBar(
-                selectedTab = selectedTab,
-                onSelect = { selectedTab = it },
+        Box(modifier = Modifier.fillMaxSize()) {
+            AnimatedVisibility(
+                visible = drawerOpen,
+                enter = fadeIn(animationSpec = tween(200)),
+                exit = fadeOut(animationSpec = tween(180)),
+                modifier = Modifier.fillMaxSize()
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(Color.Black.copy(alpha = 0.45f))
+                        .clickable { drawerOpen = false }
+                )
+            }
+            AnimatedVisibility(
+                visible = drawerOpen,
+                enter = slideInHorizontally(animationSpec = tween(240)) { it },
+                exit = slideOutHorizontally(animationSpec = tween(200)) { it },
                 modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .windowInsetsPadding(WindowInsets.navigationBars)
-                    .padding(horizontal = 20.dp)
-                    .padding(top = 6.dp, bottom = 12.dp)
-            )
+                    .align(Alignment.CenterEnd)
+                    .fillMaxHeight()
+                    .fillMaxWidth(0.82f)
+            ) {
+                GlassNavigationDrawer(
+                    selectedTab = selectedTab,
+                    onSelect = { tab ->
+                        selectedTab = tab
+                        drawerOpen = false
+                    },
+                    onDismiss = { drawerOpen = false }
+                )
+            }
         }
     }
 }
@@ -351,21 +490,22 @@ fun SpenderLogApp() {
 private fun GlassNavigationBar(
     selectedTab: Int,
     onSelect: (Int) -> Unit,
+    onOpenMenu: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val palette: GlassPalette = LocalGlassPalette.current
-    val shape = RoundedCornerShape(26.dp)
+    val shape = RoundedCornerShape(bottomStart = 22.dp, bottomEnd = 22.dp)
     val destinations = remember {
         listOf(
             NavDestination("Home", Icons.Filled.Home),
-            NavDestination("History", Icons.Filled.DateRange),
-            NavDestination("Settings", Icons.Filled.Settings)
+            NavDestination("History", Icons.Filled.DateRange)
         )
     }
 
     Row(
         modifier = modifier
             .fillMaxWidth()
+            .height(58.dp)
             .clip(shape)
             .background(
                 Brush.verticalGradient(listOf(palette.cardTop, palette.cardBottom))
@@ -377,7 +517,8 @@ private fun GlassNavigationBar(
                 ),
                 shape = shape
             )
-            .padding(6.dp),
+            .padding(horizontal = 10.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp)
     ) {
         destinations.forEachIndexed { index, destination ->
@@ -399,19 +540,19 @@ private fun GlassNavigationBar(
             Column(
                 modifier = Modifier
                     .weight(1f)
-                    .clip(RoundedCornerShape(20.dp))
+                    .clip(RoundedCornerShape(16.dp))
                     .background(pillColor)
                     .clickable { onSelect(index) }
-                    .padding(vertical = 10.dp),
+                    .padding(vertical = 2.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Icon(
                     imageVector = destination.icon,
                     contentDescription = destination.label,
                     tint = tint,
-                    modifier = Modifier.size(22.dp)
+                    modifier = Modifier.size(20.dp)
                 )
-                Spacer(modifier = Modifier.height(3.dp))
+                Spacer(modifier = Modifier.height(2.dp))
                 Text(
                     text = destination.label,
                     style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
@@ -420,5 +561,129 @@ private fun GlassNavigationBar(
                 )
             }
         }
+        IconButton(
+            onClick = onOpenMenu,
+            modifier = Modifier
+                .size(44.dp)
+                .clip(RoundedCornerShape(16.dp))
+                .background(palette.pillFill)
+        ) {
+            Icon(
+                imageVector = Icons.Filled.Menu,
+                contentDescription = "Open menu",
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(22.dp)
+            )
+        }
+    }
+}
+
+/** Right-anchored glass drawer. Scrim taps and Back are handled by the caller. */
+@Composable
+private fun GlassNavigationDrawer(
+    selectedTab: Int,
+    onSelect: (Int) -> Unit,
+    onDismiss: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val palette: GlassPalette = LocalGlassPalette.current
+    val shape = RoundedCornerShape(topStart = 26.dp, bottomStart = 26.dp)
+    val items = remember {
+        listOf(
+            NavDestination("Home", Icons.Filled.Home),
+            NavDestination("History", Icons.Filled.DateRange),
+            NavDestination("Widgets", Icons.Filled.Widgets),
+            NavDestination("Guide", Icons.Filled.Info),
+            NavDestination("Profile", Icons.Filled.Person),
+            NavDestination("Settings", Icons.Filled.Settings)
+        )
+    }
+
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .clip(shape)
+            .background(Brush.verticalGradient(listOf(palette.panelTop, palette.panelBottom)))
+            .border(
+                width = 1.dp,
+                brush = Brush.horizontalGradient(listOf(palette.cardBorderTop, palette.cardBorderBottom)),
+                shape = shape
+            )
+            .windowInsetsPadding(WindowInsets.statusBars)
+            .windowInsetsPadding(WindowInsets.navigationBars)
+            .padding(horizontal = 14.dp, vertical = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "Menu",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.weight(1f)
+            )
+            IconButton(onClick = onDismiss) {
+                Icon(
+                    imageVector = Icons.Filled.Close,
+                    contentDescription = "Close menu",
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+        }
+        GlassDivider()
+
+        items.forEachIndexed { index, item ->
+            val selected = index == selectedTab
+            val pillColor by animateColorAsState(
+                targetValue = if (selected) palette.pillSelected else Color.Transparent,
+                animationSpec = tween(220),
+                label = "drawerPill"
+            )
+            val tint by animateColorAsState(
+                targetValue = if (selected) {
+                    MaterialTheme.colorScheme.primary
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                },
+                animationSpec = tween(220),
+                label = "drawerTint"
+            )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(18.dp))
+                    .background(pillColor)
+                    .clickable { onSelect(index) }
+                    .padding(horizontal = 14.dp, vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    imageVector = item.icon,
+                    contentDescription = null,
+                    tint = tint,
+                    modifier = Modifier.size(22.dp)
+                )
+                Spacer(modifier = Modifier.width(14.dp))
+                Text(
+                    text = item.label,
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = tint,
+                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.weight(1f))
+        GlassDivider()
+        Text(
+            text = "Tap outside the menu or press Back to close it.",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(start = 12.dp, top = 10.dp, end = 12.dp)
+        )
     }
 }

@@ -1,6 +1,9 @@
 package com.example.budgetwidget.ui
 
+import android.Manifest
+import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
@@ -50,6 +53,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -62,7 +66,9 @@ import com.example.budgetwidget.ui.theme.GlassHeader
 import com.example.budgetwidget.ui.theme.GlassPrimaryButton
 import com.example.budgetwidget.ui.theme.HelperText
 import com.example.budgetwidget.ui.theme.SectionHeader
+import com.example.budgetwidget.util.formatDateSpan
 import com.example.budgetwidget.util.formatMoney
+import com.example.budgetwidget.util.groupIntoDateSpans
 import com.example.budgetwidget.util.parseNoBudgetDays
 import com.example.budgetwidget.util.parseWeekendDays
 import com.example.budgetwidget.util.serializeNoBudgetDays
@@ -79,6 +85,16 @@ private val themeOptions = listOf("SYSTEM", "LIGHT", "DARK")
 private val retentionPresets = listOf(1L, 6L, 12L, 24L, 60L, 120L, 1200L)
 private val cutoffFormatter = DateTimeFormatter.ofPattern("d MMM yyyy", Locale.getDefault())
 private val FieldShape = RoundedCornerShape(14.dp)
+
+private data class PendingRangeDelete(
+    val start: Long,
+    val end: Long,
+    val label: String,
+    val count: Int
+)
+
+private fun recordCountLabel(count: Int): String =
+    "$count ${if (count == 1) "record" else "records"}"
 
 @OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
@@ -111,6 +127,9 @@ fun SettingsScreen(
         mutableStateOf(settings.weekendNoBudget)
     }
     var stagedTheme by remember(settings.themeMode) { mutableStateOf(settings.themeMode) }
+    var stagedReminderEnabled by remember(settings.reminderEnabled) {
+        mutableStateOf(settings.reminderEnabled)
+    }
     var keepForever by remember(settings.retentionMonths) {
         mutableStateOf(settings.retentionMonths <= RetentionPolicy.FOREVER)
     }
@@ -125,9 +144,34 @@ fun SettingsScreen(
     var pendingDeleteCount by remember { mutableStateOf<Int?>(null) }
     var pendingCutoffLabel by remember { mutableStateOf("") }
     var showDatePicker by remember { mutableStateOf(false) }
+    var pendingDeleteAllCount by remember { mutableStateOf<Int?>(null) }
+    var showDeleteRangePicker by remember { mutableStateOf(false) }
+    var pendingRangeDelete by remember { mutableStateOf<PendingRangeDelete?>(null) }
     val dataStatus = viewModel.dataStatus
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
+    val context = LocalContext.current
+    val requestNotificationPermission = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            stagedReminderEnabled = true
+        } else {
+            scope.launch {
+                snackbarHostState.showSnackbar("Allow notifications to use tracking reminders")
+            }
+        }
+    }
+    val onReminderChange: (Boolean) -> Unit = { enabled ->
+        if (enabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) !=
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            requestNotificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+        } else {
+            stagedReminderEnabled = enabled
+        }
+    }
 
     val stagedRetention = if (keepForever) RetentionPolicy.FOREVER else stagedRetentionMonths
     val stagedCutoffLabel = remember(stagedRetention) {
@@ -156,6 +200,7 @@ fun SettingsScreen(
         stagedWeekendDays != parseWeekendDays(settings.weekendDays) ||
         stagedWeekendNoBudget != settings.weekendNoBudget ||
         stagedTheme != settings.themeMode ||
+        stagedReminderEnabled != settings.reminderEnabled ||
         stagedRetention != settings.retentionMonths
     val canSave = hasChanges && isBudgetValid && isPresetsValid && isOverrideValid
 
@@ -174,11 +219,12 @@ fun SettingsScreen(
             viewModel.saveWeekendDays(stagedWeekendDays.sorted().joinToString(","))
             viewModel.saveWeekendNoBudget(stagedWeekendNoBudget)
             viewModel.saveThemeMode(stagedTheme)
+            viewModel.saveReminderEnabled(stagedReminderEnabled)
             viewModel.saveRetentionMonths(stagedRetention)
             val removed = viewModel.pruneExpiredData()
             snackbarHostState.showSnackbar(
                 if (removed > 0) {
-                    "Saved · removed $removed old transaction${if (removed == 1) "" else "s"}"
+                    "Saved · removed $removed old ${if (removed == 1) "record" else "records"}"
                 } else {
                     "Saved"
                 }
@@ -208,7 +254,7 @@ fun SettingsScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
-                .padding(start = 20.dp, end = 20.dp, top = 8.dp),
+                .padding(start = 20.dp, end = 20.dp, top = 12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             GlassHeader(title = "Settings", subtitle = "Budgets, appearance and how long data stays")
@@ -255,6 +301,7 @@ fun SettingsScreen(
                 NoBudgetDaysSection(
                     stagedNoBudgetDays = stagedNoBudgetDays,
                     onAddDateRange = { dates -> stagedNoBudgetDays = stagedNoBudgetDays + dates },
+                    onRemoveDates = { dates -> stagedNoBudgetDays = stagedNoBudgetDays - dates },
                     onRemoveDate = { date -> stagedNoBudgetDays = stagedNoBudgetDays - date },
                     showDatePicker = showDatePicker,
                     onShowDatePicker = { showDatePicker = it }
@@ -273,6 +320,13 @@ fun SettingsScreen(
                     },
                     weekendNoBudget = stagedWeekendNoBudget,
                     onWeekendNoBudgetChange = { stagedWeekendNoBudget = it }
+                )
+            }
+
+            GlassCard {
+                ReminderSection(
+                    enabled = stagedReminderEnabled,
+                    onEnabledChange = onReminderChange
                 )
             }
 
@@ -307,6 +361,17 @@ fun SettingsScreen(
             }
 
             GlassCard {
+                DeleteDataSection(
+                    onDeleteAll = {
+                        scope.launch {
+                            pendingDeleteAllCount = viewModel.countAllData()
+                        }
+                    },
+                    onDeleteRange = { showDeleteRangePicker = true }
+                )
+            }
+
+            GlassCard {
                 DataSection(
                     dataStatus = dataStatus,
                     onExport = { uri -> viewModel.exportCsvTo(uri) },
@@ -325,14 +390,14 @@ fun SettingsScreen(
                 modifier = Modifier.padding(top = 6.dp)
             )
 
-            Spacer(modifier = Modifier.height(104.dp))
+            Spacer(modifier = Modifier.height(16.dp))
         }
 
         SnackbarHost(
             hostState = snackbarHostState,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .padding(horizontal = 20.dp, vertical = 104.dp)
+                .padding(horizontal = 20.dp, vertical = 16.dp)
         )
     }
 
@@ -341,11 +406,11 @@ fun SettingsScreen(
             onDismissRequest = { pendingDeleteCount = null },
             shape = RoundedCornerShape(24.dp),
             containerColor = MaterialTheme.colorScheme.surface,
-            title = { Text("Delete old transactions?") },
+            title = { Text("Delete old records?") },
             text = {
                 Text(
                     "Keeping ${RetentionPolicy.label(stagedRetention)} removes $count " +
-                        "transaction${if (count == 1) "" else "s"} dated before $pendingCutoffLabel. " +
+                        "${if (count == 1) "record" else "records"} dated before $pendingCutoffLabel. " +
                         "This cannot be undone."
                 )
             },
@@ -362,6 +427,96 @@ fun SettingsScreen(
             },
             dismissButton = {
                 TextButton(onClick = { pendingDeleteCount = null }) { Text("Cancel") }
+            }
+        )
+    }
+
+    if (showDeleteRangePicker) {
+        DeleteDataRangePickerDialog(
+            onDismiss = { showDeleteRangePicker = false },
+            onRangeSelected = { start, end ->
+                scope.launch {
+                    val count = viewModel.countDataInRange(start, end)
+                    if (count == 0) {
+                        snackbarHostState.showSnackbar("No records in that range")
+                    } else {
+                        val zone = ZoneId.systemDefault()
+                        val startLabel = Instant.ofEpochMilli(start).atZone(zone)
+                            .toLocalDate().format(cutoffFormatter)
+                        val endLabel = Instant.ofEpochMilli(end).atZone(zone)
+                            .toLocalDate().format(cutoffFormatter)
+                        pendingRangeDelete = PendingRangeDelete(
+                            start = start,
+                            end = end,
+                            label = "$startLabel \u2013 $endLabel",
+                            count = count
+                        )
+                    }
+                }
+            }
+        )
+    }
+
+    pendingDeleteAllCount?.let { count ->
+        AlertDialog(
+            onDismissRequest = { pendingDeleteAllCount = null },
+            shape = RoundedCornerShape(24.dp),
+            containerColor = MaterialTheme.colorScheme.surface,
+            title = { Text("Delete all data?") },
+            text = {
+                Text(
+                    "This permanently deletes ${recordCountLabel(count)} of expenditure " +
+                        "and savings. This cannot be undone."
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        pendingDeleteAllCount = null
+                        scope.launch {
+                            val deleted = viewModel.deleteAllData()
+                            snackbarHostState.showSnackbar("Deleted ${recordCountLabel(deleted)}")
+                        }
+                    },
+                    colors = ButtonDefaults.textButtonColors(
+                        contentColor = MaterialTheme.colorScheme.error
+                    )
+                ) { Text("Delete") }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingDeleteAllCount = null }) { Text("Cancel") }
+            }
+        )
+    }
+
+    pendingRangeDelete?.let { pending ->
+        AlertDialog(
+            onDismissRequest = { pendingRangeDelete = null },
+            shape = RoundedCornerShape(24.dp),
+            containerColor = MaterialTheme.colorScheme.surface,
+            title = { Text("Delete records in range?") },
+            text = {
+                Text(
+                    "This permanently deletes ${recordCountLabel(pending.count)} " +
+                        "of expenditure and savings from ${pending.label}. This cannot be undone."
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        pendingRangeDelete = null
+                        scope.launch {
+                            val deleted = viewModel.deleteDataInRange(pending.start, pending.end)
+                            snackbarHostState.showSnackbar("Deleted ${recordCountLabel(deleted)}")
+                        }
+                    },
+                    colors = ButtonDefaults.textButtonColors(
+                        contentColor = MaterialTheme.colorScheme.error
+                    )
+                ) { Text("Delete") }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingRangeDelete = null }) { Text("Cancel") }
             }
         )
     }
@@ -481,7 +636,7 @@ private fun BudgetSection(
             onSelected = onControlSelected
         )
         Spacer(modifier = Modifier.height(6.dp))
-        HelperText("Widget buttons can override today's budget")
+        HelperText("Widget buttons can override the budget for your chosen period (day, week or month)")
     }
 }
 
@@ -497,7 +652,7 @@ private fun OverrideAmountsSection(
     onBudgetCChange: (String) -> Unit
 ) {
     Column(modifier = Modifier.fillMaxWidth()) {
-        SectionHeader("Daily override amounts")
+        SectionHeader("Budget override amounts")
         Spacer(modifier = Modifier.height(3.dp))
         HelperText("Used by the three quick buttons on the budget widget")
         val symbol = currencySymbol.ifEmpty { "\u0930\u0941" }
@@ -572,6 +727,7 @@ private fun PresetsSection(
 private fun NoBudgetDaysSection(
     stagedNoBudgetDays: Set<LocalDate>,
     onAddDateRange: (Set<LocalDate>) -> Unit,
+    onRemoveDates: (Set<LocalDate>) -> Unit,
     onRemoveDate: (LocalDate) -> Unit,
     showDatePicker: Boolean,
     onShowDatePicker: (Boolean) -> Unit
@@ -626,24 +782,39 @@ private fun NoBudgetDaysSection(
         }
 
         if (stagedNoBudgetDays.isNotEmpty()) {
+            val chipFormatter = DateTimeFormatter.ofPattern("MMM d", Locale.ENGLISH)
+            val chipColors = FilterChipDefaults.filterChipColors(
+                containerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
+                labelColor = MaterialTheme.colorScheme.primary
+            )
             FlowRow(
                 modifier = Modifier.padding(top = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                val chipFormatter = DateTimeFormatter.ofPattern("MMM d", Locale.ENGLISH)
-                stagedNoBudgetDays.sorted().forEach { date ->
-                    FilterChip(
-                        selected = true,
-                        onClick = { onRemoveDate(date) },
-                        shape = RoundedCornerShape(50),
-                        label = { Text(date.format(chipFormatter)) },
-                        trailingIcon = { Text("\u00d7", fontWeight = FontWeight.Bold) },
-                        colors = FilterChipDefaults.filterChipColors(
-                            containerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
-                            labelColor = MaterialTheme.colorScheme.primary
+                groupIntoDateSpans(stagedNoBudgetDays).forEach { span ->
+                    if (span.dayCount > 2) {
+                        // A long run is far easier to read as one range than as a wall of day chips.
+                        FilterChip(
+                            selected = true,
+                            onClick = { onRemoveDates(span.dates().toSet()) },
+                            shape = RoundedCornerShape(50),
+                            label = { Text(formatDateSpan(span, Locale.ENGLISH)) },
+                            trailingIcon = { Text("\u00d7", fontWeight = FontWeight.Bold) },
+                            colors = chipColors
                         )
-                    )
+                    } else {
+                        span.dates().forEach { date ->
+                            FilterChip(
+                                selected = true,
+                                onClick = { onRemoveDate(date) },
+                                shape = RoundedCornerShape(50),
+                                label = { Text(date.format(chipFormatter)) },
+                                trailingIcon = { Text("\u00d7", fontWeight = FontWeight.Bold) },
+                                colors = chipColors
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -708,6 +879,42 @@ private fun WeekendSection(
 }
 
 @Composable
+private fun ReminderSection(
+    enabled: Boolean,
+    onEnabledChange: (Boolean) -> Unit
+) {
+    Column(modifier = Modifier.fillMaxWidth()) {
+        SectionHeader("Tracking reminder")
+        Spacer(modifier = Modifier.height(3.dp))
+        HelperText(
+            "At 11 PM on the last day of your budget period, get a reminder if no " +
+                "expenses were logged and your budget was above zero"
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "Remind me when nothing is tracked",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.weight(1f)
+            )
+            Switch(checked = enabled, onCheckedChange = onEnabledChange)
+        }
+        if (enabled) {
+            Spacer(modifier = Modifier.height(6.dp))
+            HelperText(
+                "The message covers both cases: a forgotten expense, or a budget you " +
+                    "meant to set to zero. A zero budget is never reminded."
+            )
+        }
+    }
+}
+
+@Composable
 private fun AppearanceSection(
     stagedTheme: String,
     onThemeSelected: (String) -> Unit
@@ -739,7 +946,7 @@ private fun RetentionSection(
     Column(modifier = Modifier.fillMaxWidth()) {
         SectionHeader("Data retention")
         Spacer(modifier = Modifier.height(3.dp))
-        HelperText("How long transactions are saved on this phone")
+        HelperText("How long expenditure and savings are saved on this phone")
 
         Spacer(modifier = Modifier.height(8.dp))
         Row(
@@ -841,13 +1048,87 @@ private fun RetentionSection(
                 Spacer(modifier = Modifier.height(10.dp))
                 HelperText(
                     if (cutoffLabel != null) {
-                        "Transactions dated before $cutoffLabel will be removed when you save."
+                        "Records dated before $cutoffLabel will be removed when you save."
                     } else {
                         "Nothing will be removed."
                     }
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun DeleteDataSection(
+    onDeleteAll: () -> Unit,
+    onDeleteRange: () -> Unit
+) {
+    Column(modifier = Modifier.fillMaxWidth()) {
+        SectionHeader("Delete data")
+        Spacer(modifier = Modifier.height(3.dp))
+        HelperText("Permanently remove expenditure and savings. This cannot be undone.")
+
+        Column(
+            modifier = Modifier.padding(top = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            OutlinedButton(
+                onClick = onDeleteAll,
+                shape = RoundedCornerShape(14.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text("Delete all data")
+            }
+            OutlinedButton(
+                onClick = onDeleteRange,
+                shape = RoundedCornerShape(14.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text("Delete data from a date range")
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun DeleteDataRangePickerDialog(
+    onDismiss: () -> Unit,
+    onRangeSelected: (start: Long, end: Long) -> Unit
+) {
+    val dateRangePickerState = rememberDateRangePickerState()
+    DatePickerDialog(
+        onDismissRequest = onDismiss,
+        confirmButton = {
+            TextButton(onClick = {
+                val startMillis = dateRangePickerState.selectedStartDateMillis
+                val endMillis = dateRangePickerState.selectedEndDateMillis
+                if (startMillis != null && endMillis != null) {
+                    val zone = ZoneId.systemDefault()
+                    val startDate = Instant.ofEpochMilli(startMillis).atZone(zone).toLocalDate()
+                    val endDate = Instant.ofEpochMilli(endMillis).atZone(zone).toLocalDate()
+                    val (earlier, later) = if (startDate <= endDate) {
+                        startDate to endDate
+                    } else {
+                        endDate to startDate
+                    }
+                    val start = earlier.atStartOfDay(zone).toInstant().toEpochMilli()
+                    val end = later.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli() - 1
+                    onRangeSelected(start, end)
+                }
+                onDismiss()
+            }) {
+                Text("OK")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Cancel") }
+        }
+    ) {
+        DateRangePicker(
+            state = dateRangePickerState,
+            modifier = Modifier.weight(1f)
+        )
     }
 }
 

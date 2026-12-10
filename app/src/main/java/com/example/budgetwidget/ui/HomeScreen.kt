@@ -25,6 +25,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -64,6 +65,7 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.temporal.TemporalAdjusters
 import java.util.Locale
+import kotlinx.coroutines.launch
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -104,6 +106,8 @@ fun HomeScreen(
     val weekPoints = remember(dayPoints) { dayPoints.takeLast(7) }
     val monthBuckets = remember(dayPoints) { bucketWeeks(dayPoints) }
     var monthlyWeekly by rememberSaveable { mutableStateOf(false) }
+    var showAddExpense by rememberSaveable { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
 
     val todayPoint = dayPoints.lastOrNull()
     val spentToday = todayPoint?.spent ?: 0.0
@@ -117,11 +121,37 @@ fun HomeScreen(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 120.dp),
+        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         item {
-            GlassHeader(title = "Overview", subtitle = subtitle)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                GlassHeader(
+                    title = "Overview",
+                    subtitle = subtitle,
+                    modifier = Modifier.weight(1f)
+                )
+                GlassChip(
+                    text = "+ Add expense",
+                    selected = true,
+                    onClick = { showAddExpense = true }
+                )
+            }
+        }
+        if (transactions.isEmpty()) {
+            item {
+                GlassCard(contentPadding = PaddingValues(16.dp)) {
+                    Text(
+                        text = "New here? Open the menu (☰) for a step-by-step Guide.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
         }
         item {
             TodayCard(
@@ -148,6 +178,20 @@ fun HomeScreen(
                 onToggle = { monthlyWeekly = !monthlyWeekly }
             )
         }
+    }
+
+    if (showAddExpense) {
+        AddMissedTransactionDialog(
+            onDismiss = { showAddExpense = false },
+            onSave = { amount, timestamp ->
+                scope.launch {
+                    viewModel.addTransaction(amount, timestamp)
+                    showAddExpense = false
+                }
+            },
+            currencySymbol = settings.currencySymbol,
+            title = "Add Expense"
+        )
     }
 }
 
@@ -368,7 +412,8 @@ private fun DailyBarGraph(points: List<DayPoint>) {
     GlassCard(contentPadding = PaddingValues(18.dp)) {
         Text(
             text = "Daily spend",
-            style = MaterialTheme.typography.titleMedium
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onSurface
         )
         Text(
             text = "Last 7 days · spent vs budget",
@@ -451,7 +496,8 @@ private fun WeeklyLineGraph(points: List<DayPoint>) {
     GlassCard(contentPadding = PaddingValues(18.dp)) {
         Text(
             text = "Weekly trend",
-            style = MaterialTheme.typography.titleMedium
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onSurface
         )
         Text(
             text = "Last 7 days",
@@ -600,7 +646,8 @@ private fun MonthlyLineGraph(
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = "Monthly view",
-                    style = MaterialTheme.typography.titleMedium
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurface
                 )
                 Text(
                     text = if (weeklyMode) "Last 30 days · weekly totals" else "Last 30 days · daily totals",

@@ -6,7 +6,7 @@ Last updated: 2026-10-18 — v1 Phases 0-4 DONE (SwiftShader absolute janky gate
 - Subagents NEVER run Gradle (lock conflicts on this box). Central orchestrator builds.
 - Build env (does not persist): `JAVA_HOME=C:\Program Files\Microsoft\jdk-17.0.20.101-hotspot`, `ANDROID_HOME=ANDROID_SDK_ROOT=D:\AndroidSdk`
 - Build cmd: `.\gradlew.bat :app:assembleRelease --no-daemon` (or assembleDebug)
-- adb: `C:\Users\Shreeyash\AppData\Local\Microsoft\WinGet\Packages\Google.PlatformTools_Microsoft.Winget.Source_8wekyb3d8bbwe\platform-tools\adb.exe`
+- adb: `C:\Users\Ark\AppData\Local\Microsoft\WinGet\Packages\Google.PlatformTools_Microsoft.Winget.Source_8wekyb3d8bbwe\platform-tools\adb.exe`
 - Emulator AVDs: `lowend-29` (2c/2048MB/SwiftShader — perf gate), `std-34` (4c/4096MB/host GPU)
 - User gates phases; update this file when a phase completes.
 - Model cannot view images — screenshots go to a folder for the user's eyes + programmatic checks.

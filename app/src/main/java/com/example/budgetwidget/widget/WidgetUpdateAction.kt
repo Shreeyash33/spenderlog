@@ -22,6 +22,7 @@ internal suspend fun refreshAllWidgets(context: Context) {
     refreshAnalyticsWidgets(context, manager, data)
     refreshCustomAddWidgets(context, manager, data)
     refreshPaletteWidgets(context, manager, data)
+    refreshButtonSizeWidgets(context, manager, data)
 }
 
 internal fun widgetMinWidthDp(manager: AppWidgetManager, appWidgetId: Int): Int {

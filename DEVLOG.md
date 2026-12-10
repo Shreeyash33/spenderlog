@@ -10,7 +10,7 @@ Chronological session record for continuity across context compactions. Newest a
 - Hand-wrote `package.xml` for each system image + emulator (license text copied from platforms\android-34\package.xml). CRITICAL: `localPackage path` must be `system-images;android-NN;google_apis;x86_64` — NOT `sys-img.google_apis;...` (wrong path → "inconsistent location" warning + package invisible to avdmanager). Template script: %TEMP%\opencode\write_pkgxml.ps1.
 - AVDs: `lowend-29` (2 cores/2048MB/swiftshader_indirect, data partition 2G — perf gate), `std-34` (pixel_6, host GPU). Config patched at `%USERPROFILE%\.android\avd\<name>.avd\config.ini`.
 - `lowend-29` booted headless (`-no-window -no-audio -no-boot-anim`). Emulator survives shell kills when started via Start-Process.
-- adb = `C:\Users\Shreeyash\AppData\Local\Microsoft\WinGet\Packages\Google.PlatformTools_Microsoft.Winget.Source_8wekyb3d8bbwe\platform-tools\adb.exe`. Piping adb through Out-String sometimes triggers harness ChildProcess.kill — keep adb calls short.
+- adb = `C:\Users\Ark\AppData\Local\Microsoft\WinGet\Packages\Google.PlatformTools_Microsoft.Winget.Source_8wekyb3d8bbwe\platform-tools\adb.exe`. Piping adb through Out-String sometimes triggers harness ChildProcess.kill — keep adb calls short.
 
 ## 2026-10-18 — Phase 1: Release baseline
 - app/build.gradle.kts: minSdk 29, versionCode 2 / versionName "2.0", R8 minify+shrinkResources, signingConfigs from root `keystore.properties`. **Properties.load eats backslashes — keystore.properties must use forward slashes.**

@@ -39,6 +39,8 @@ class ExpenseButtonsWidgetReceiver : AppWidgetProvider() {
         appWidgetId: Int,
         newOptions: android.os.Bundle
     ) {
+        // Persist synchronously: the refresh below re-reads options on a background thread.
+        appWidgetManager.updateAppWidgetOptions(appWidgetId, newOptions)
         val pendingResult = goAsync()
         CoroutineScope(Dispatchers.IO).launch {
             try {
@@ -138,7 +140,8 @@ private fun buildExpenseButtonsWidget(
         views,
         rowIds,
         specs,
-        widgetSizePx(context, manager, appWidgetId)
+        widgetSizeDp(manager, appWidgetId, EXPENSE_BUTTONS_FALLBACK_DP),
+        data.settings.widgetButtonWidthDp to data.settings.widgetButtonHeightDp
     )
     applyWidgetBackground(views, widgetCustomColorArgb(context, data.settings))
     return views

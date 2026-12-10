@@ -4,12 +4,15 @@ import android.content.Context
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.doublePreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
-import com.example.budgetwidget.util.dayStartMillis
+import com.example.budgetwidget.util.WidgetButtonSize
+import com.example.budgetwidget.util.periodStartMillis
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
 private val Context.dataStore by preferencesDataStore("settings")
@@ -30,7 +33,12 @@ data class Settings(
     val budgetC: Double = 0.0,
     val widgetColorLight: String = "",
     val widgetColorDark: String = "",
-    val retentionMonths: Long = 0L
+    val retentionMonths: Long = 0L,
+    val profileName: String = "",
+    val trackingStartMillis: Long = 0L,
+    val reminderEnabled: Boolean = false,
+    val widgetButtonWidthDp: Int = 0,
+    val widgetButtonHeightDp: Int = 0
 )
 
 data class DayBudgetOverride(val value: Double, val dayStart: Long)
@@ -65,9 +73,15 @@ class SettingsRepository(private val context: Context) {
         val KEY_BUDGET_C = doublePreferencesKey("budget_c")
         val KEY_WIDGET_COLOR_LIGHT = stringPreferencesKey("widget_color_light")
         val KEY_WIDGET_COLOR_DARK = stringPreferencesKey("widget_color_dark")
+        val KEY_WIDGET_BUTTON_WIDTH_DP = intPreferencesKey("widget_button_width_dp")
+        val KEY_WIDGET_BUTTON_HEIGHT_DP = intPreferencesKey("widget_button_height_dp")
         val KEY_RETENTION_MONTHS = longPreferencesKey("retention_months")
+        val KEY_PROFILE_NAME = stringPreferencesKey("profile_name")
+        val KEY_TRACKING_START_MILLIS = longPreferencesKey("tracking_start_millis")
         val KEY_DAY_OVERRIDE = doublePreferencesKey("day_override_value")
         val KEY_DAY_OVERRIDE_DATE = longPreferencesKey("day_override_date")
+        val KEY_REMINDER_ENABLED = booleanPreferencesKey("reminder_enabled")
+        val KEY_LAST_REMINDER_PERIOD = longPreferencesKey("last_reminder_period")
     }
 
     val currencySymbol: Flow<String> = context.dataStore.data.map { prefs ->
@@ -140,8 +154,32 @@ class SettingsRepository(private val context: Context) {
         prefs[Keys.KEY_WIDGET_COLOR_DARK] ?: ""
     }
 
+    val widgetButtonWidthDp: Flow<Int> = context.dataStore.data.map { prefs ->
+        prefs[Keys.KEY_WIDGET_BUTTON_WIDTH_DP] ?: 0
+    }
+
+    val widgetButtonHeightDp: Flow<Int> = context.dataStore.data.map { prefs ->
+        prefs[Keys.KEY_WIDGET_BUTTON_HEIGHT_DP] ?: 0
+    }
+
     val retentionMonths: Flow<Long> = context.dataStore.data.map { prefs ->
         (prefs[Keys.KEY_RETENTION_MONTHS] ?: 0L).let(RetentionPolicy::normalizeMonths)
+    }
+
+    val profileName: Flow<String> = context.dataStore.data.map { prefs ->
+        prefs[Keys.KEY_PROFILE_NAME] ?: ""
+    }
+
+    val trackingStartMillis: Flow<Long> = context.dataStore.data.map { prefs ->
+        prefs[Keys.KEY_TRACKING_START_MILLIS] ?: 0L
+    }
+
+    val reminderEnabled: Flow<Boolean> = context.dataStore.data.map { prefs ->
+        prefs[Keys.KEY_REMINDER_ENABLED] ?: false
+    }
+
+    val lastReminderPeriod: Flow<Long> = context.dataStore.data.map { prefs ->
+        prefs[Keys.KEY_LAST_REMINDER_PERIOD] ?: -1L
     }
 
     suspend fun setCurrencySymbol(value: String) {
@@ -223,9 +261,10 @@ class SettingsRepository(private val context: Context) {
     }
 
     suspend fun setDayBudgetOverride(value: Double) {
+        val periodStart = periodStartMillis(budgetMode.first())
         context.dataStore.edit { prefs ->
             prefs[Keys.KEY_DAY_OVERRIDE] = value
-            prefs[Keys.KEY_DAY_OVERRIDE_DATE] = dayStartMillis(0)
+            prefs[Keys.KEY_DAY_OVERRIDE_DATE] = periodStart
         }
     }
 
@@ -236,9 +275,41 @@ class SettingsRepository(private val context: Context) {
         }
     }
 
+    suspend fun setWidgetButtonSize(widthDp: Int, heightDp: Int) {
+        val (width, height) = WidgetButtonSize.normalize(widthDp, heightDp)
+        context.dataStore.edit { prefs ->
+            prefs[Keys.KEY_WIDGET_BUTTON_WIDTH_DP] = width
+            prefs[Keys.KEY_WIDGET_BUTTON_HEIGHT_DP] = height
+        }
+    }
+
     suspend fun setRetentionMonths(value: Long) {
         context.dataStore.edit { prefs ->
             prefs[Keys.KEY_RETENTION_MONTHS] = RetentionPolicy.normalizeMonths(value)
+        }
+    }
+
+    suspend fun setProfileName(value: String) {
+        context.dataStore.edit { prefs ->
+            prefs[Keys.KEY_PROFILE_NAME] = value
+        }
+    }
+
+    suspend fun setTrackingStartDate(millis: Long) {
+        context.dataStore.edit { prefs ->
+            prefs[Keys.KEY_TRACKING_START_MILLIS] = millis
+        }
+    }
+
+    suspend fun setReminderEnabled(value: Boolean) {
+        context.dataStore.edit { prefs ->
+            prefs[Keys.KEY_REMINDER_ENABLED] = value
+        }
+    }
+
+    suspend fun setLastReminderPeriod(periodStart: Long) {
+        context.dataStore.edit { prefs ->
+            prefs[Keys.KEY_LAST_REMINDER_PERIOD] = periodStart
         }
     }
 
@@ -262,7 +333,20 @@ class SettingsRepository(private val context: Context) {
         val withC = combine(withB, budgetC) { s, v -> s.copy(budgetC = v) }
         val withLight = combine(withC, widgetColorLight) { s, v -> s.copy(widgetColorLight = v) }
         val withDark = combine(withLight, widgetColorDark) { s, v -> s.copy(widgetColorDark = v) }
-        return combine(withDark, retentionMonths) { s, v -> s.copy(retentionMonths = v) }
+        val withButtonWidth = combine(withDark, widgetButtonWidthDp) { s, v ->
+            s.copy(widgetButtonWidthDp = v)
+        }
+        val withButtonHeight = combine(withButtonWidth, widgetButtonHeightDp) { s, v ->
+            s.copy(widgetButtonHeightDp = v)
+        }
+        val withProfileName = combine(withButtonHeight, profileName) { s, v -> s.copy(profileName = v) }
+        val withTrackingStart = combine(withProfileName, trackingStartMillis) { s, v ->
+            s.copy(trackingStartMillis = v)
+        }
+        val withRetention = combine(withTrackingStart, retentionMonths) { s, v ->
+            s.copy(retentionMonths = v)
+        }
+        return combine(withRetention, reminderEnabled) { s, v -> s.copy(reminderEnabled = v) }
     }
 
     companion object {

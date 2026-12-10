@@ -17,7 +17,11 @@ class DailyRefreshReceiver : BroadcastReceiver() {
             try {
                 val container = AppContainer.getInstance(context)
                 val months = container.settingsRepository.retentionMonths.first()
-                RetentionPolicy.pruneExpired(container.transactionDao, months)
+                RetentionPolicy.pruneExpired(
+                    container.transactionDao,
+                    container.savingsDao,
+                    months
+                )
                 refreshAllWidgets(context)
             } finally {
                 pendingResult.finish()

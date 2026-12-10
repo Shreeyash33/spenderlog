@@ -1,6 +1,7 @@
 package com.example.budgetwidget.ui.theme
 
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
@@ -106,6 +107,10 @@ fun SpenderLogTheme(
         colorScheme = colorScheme,
         typography = AppTypography
     ) {
-        CompositionLocalProvider(LocalGlassPalette provides glass, content = content)
+        CompositionLocalProvider(
+            LocalGlassPalette provides glass,
+            LocalContentColor provides colorScheme.onBackground,
+            content = content
+        )
     }
 }

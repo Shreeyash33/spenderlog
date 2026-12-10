@@ -36,6 +36,8 @@ class CustomAddWidgetReceiver : AppWidgetProvider() {
         appWidgetId: Int,
         newOptions: Bundle
     ) {
+        // Persist synchronously: the refresh below re-reads options on a background thread.
+        appWidgetManager.updateAppWidgetOptions(appWidgetId, newOptions)
         val pendingResult = goAsync()
         CoroutineScope(Dispatchers.IO).launch {
             try {
@@ -63,8 +65,7 @@ private fun buildCustomAddWidget(
     appWidgetId: Int,
     data: WidgetData
 ): RemoteViews {
-    val w = widgetWidthDp(manager, appWidgetId)
-    val h = widgetHeightDp(manager, appWidgetId)
+    val (w, h) = widgetSizeDp(manager, appWidgetId, CUSTOM_ADD_FALLBACK_DP)
     val layout = when {
         w >= 200 && h >= 60 -> R.layout.custom_add_widget_wide
         w >= 120 && h < 60 -> R.layout.custom_add_widget_2x1

@@ -203,7 +203,9 @@ private fun formatTimeOnly(time: LocalTime): String {
 @Composable
 fun AddMissedTransactionDialog(
     onDismiss: () -> Unit,
-    onSave: (Double, Long) -> Unit
+    onSave: (Double, Long) -> Unit,
+    currencySymbol: String = "",
+    title: String = "Log Missed Transaction"
 ) {
     var amountText by remember { mutableStateOf("") }
     var selectedDateMillis by remember { mutableStateOf<Long?>(System.currentTimeMillis()) }
@@ -267,7 +269,7 @@ fun AddMissedTransactionDialog(
         shape = RoundedCornerShape(16.dp),
         title = {
             Text(
-                text = "Log Missed Transaction",
+                text = title,
                 style = MaterialTheme.typography.titleLarge
             )
         },
@@ -276,8 +278,8 @@ fun AddMissedTransactionDialog(
                 OutlinedTextField(
                     value = amountText,
                     onValueChange = { amountText = it },
-                    label = { Text("Amount") },
-                    placeholder = { Text("0.00") },
+                    label = { Text(if (currencySymbol.isBlank()) "Amount" else "Amount ($currencySymbol)") },
+                    placeholder = { Text(if (currencySymbol.isBlank()) "0.00" else "0.00 $currencySymbol") },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     modifier = Modifier.fillMaxWidth()

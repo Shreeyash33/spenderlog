@@ -19,7 +19,6 @@ import kotlinx.coroutines.launch
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.ZoneId
-import kotlin.math.roundToInt
 
 class AnalyticsWidgetReceiver : AppWidgetProvider() {
 
@@ -44,6 +43,8 @@ class AnalyticsWidgetReceiver : AppWidgetProvider() {
         appWidgetId: Int,
         newOptions: Bundle
     ) {
+        // Persist synchronously: the refresh below re-reads options on a background thread.
+        appWidgetManager.updateAppWidgetOptions(appWidgetId, newOptions)
         val pendingResult = goAsync()
         CoroutineScope(Dispatchers.IO).launch {
             try {
@@ -94,8 +95,11 @@ private suspend fun buildAnalyticsWidget(
     val spent = getAppContainer(context).transactionDao.sumBetween(start, dayEndMillis(0))
     val left = budget - spent
     val symbol = settings.currencySymbol
-    val wide = widgetWidthDp(manager, appWidgetId) >= 220
-    val veryNarrow = widgetWidthDp(manager, appWidgetId) in 1 until 110
+    val (widthDp, heightDp) = widgetSizeDp(manager, appWidgetId, ANALYTICS_FALLBACK_DP)
+    // Thresholds span wide (4-column) and narrow (2-column) grids across 40..70dp cells instead of
+    // being calibrated to a single launcher grid.
+    val wide = widthDp >= 200
+    val veryNarrow = widthDp < 120
     val periodLong = when (mode) {
         BudgetMode.DAILY -> "today"
         BudgetMode.WEEKLY -> "this week"
@@ -125,31 +129,27 @@ private suspend fun buildAnalyticsWidget(
         views.setTextColor(R.id.widget_line_c, palette.over)
     }
 
-    val heightDp = widgetHeightDp(manager, appWidgetId).takeIf { it > 0 } ?: 190
-    val widthDp = widgetWidthDp(manager, appWidgetId).takeIf { it > 0 } ?: 76
-    val density = context.resources.displayMetrics.density
-    val contentWidthPx = ((widthDp - 40) * density).toInt().coerceAtLeast(1)
-    val contentHeightPx = ((heightDp - 40) * density).toInt().coerceAtLeast(1)
-    val minTextPx = spToPx(context, 9f)
-    val maxTextPx = spToPx(context, 34f)
-    val marginsPx = dpToPx(context, 2f) * 2
+    val contentWidthDp = (widthDp - 40).coerceAtLeast(1).toFloat()
+    val contentHeightDp = (heightDp - 40).coerceAtLeast(1).toFloat()
 
     val widthFit = listOf(lineA, lineB, lineC).minOf {
-        fitTextSizePx(it, contentWidthPx * 2, Int.MAX_VALUE, 0.62f, minTextPx, maxTextPx)
+        fitTextSizeSp(
+            it,
+            contentWidthDp * 2f,
+            Float.MAX_VALUE,
+            TEXT_CHAR_WIDTH_FACTOR,
+            ANALYTICS_MIN_TEXT_SP,
+            ANALYTICS_MAX_TEXT_SP
+        )
     }
-    val heightFit = ((contentHeightPx - marginsPx) / (1.2f * (1.25f + 2f))).toInt()
-    val baseSize = widthFit.coerceAtMost(heightFit).coerceIn(minTextPx, maxTextPx)
-    val labelSize = (baseSize * 1.25f).roundToInt().coerceAtMost(maxTextPx)
+    val heightFit = (contentHeightDp - 4f) / (1.2f * (1.25f + 2f))
+    val baseSize = widthFit.coerceAtMost(heightFit)
+        .coerceIn(ANALYTICS_MIN_TEXT_SP, ANALYTICS_MAX_TEXT_SP)
+    val labelSize = (baseSize * 1.25f).coerceAtMost(ANALYTICS_MAX_TEXT_SP)
 
-    views.setTextViewTextSize(
-        R.id.widget_line_a, TypedValue.COMPLEX_UNIT_PX, labelSize.toFloat()
-    )
-    views.setTextViewTextSize(
-        R.id.widget_line_b, TypedValue.COMPLEX_UNIT_PX, baseSize.toFloat()
-    )
-    views.setTextViewTextSize(
-        R.id.widget_line_c, TypedValue.COMPLEX_UNIT_PX, baseSize.toFloat()
-    )
+    views.setTextViewTextSize(R.id.widget_line_a, TypedValue.COMPLEX_UNIT_SP, labelSize)
+    views.setTextViewTextSize(R.id.widget_line_b, TypedValue.COMPLEX_UNIT_SP, baseSize)
+    views.setTextViewTextSize(R.id.widget_line_c, TypedValue.COMPLEX_UNIT_SP, baseSize)
     applyWidgetBackground(views, widgetCustomColorArgb(context, settings))
     return views
 }

@@ -4,6 +4,7 @@
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <application
         android:name=".SpenderLogApplication"
@@ -32,6 +33,14 @@
 
         <activity
             android:name=".widget.ColorPickerActivity"
+            android:exported="false"
+            android:launchMode="singleInstance"
+            android:theme="@style/Theme.SpenderLog.Dialog"
+            android:excludeFromRecents="true"
+            android:windowSoftInputMode="stateVisible|adjustResize" />
+
+        <activity
+            android:name=".widget.ButtonSizeActivity"
             android:exported="false"
             android:launchMode="singleInstance"
             android:theme="@style/Theme.SpenderLog.Dialog"
@@ -111,7 +120,23 @@
         </receiver>
 
         <receiver
+            android:name=".widget.ButtonSizeWidgetReceiver"
+            android:exported="true"
+            android:label="Button Size">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/button_size_widget_info" />
+        </receiver>
+
+        <receiver
             android:name=".widget.DailyRefreshReceiver"
+            android:exported="false" />
+
+        <receiver
+            android:name=".widget.TrackingReminderReceiver"
             android:exported="false" />
 
         <receiver

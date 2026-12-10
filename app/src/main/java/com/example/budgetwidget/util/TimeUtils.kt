@@ -1,11 +1,13 @@
 package com.example.budgetwidget.util
 
 import java.text.SimpleDateFormat
+import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
+import java.time.temporal.TemporalAdjusters
 import java.util.Calendar
 import java.util.Date
 import java.util.Locale
@@ -21,6 +23,18 @@ fun dayStartMillis(offsetDays: Int = 0): Long {
 
 fun dayEndMillis(offsetDays: Int = 0): Long {
     return dayStartMillis(offsetDays + 1) - 1
+}
+
+/** Start of the active budget period containing [nowMillis], in the system time zone. */
+fun periodStartMillis(mode: String, nowMillis: Long = System.currentTimeMillis()): Long {
+    val zone = ZoneId.systemDefault()
+    val date = Instant.ofEpochMilli(nowMillis).atZone(zone).toLocalDate()
+    val periodStart = when (mode.uppercase(Locale.ROOT)) {
+        "WEEKLY" -> date.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+        "MONTHLY" -> date.withDayOfMonth(1)
+        else -> date
+    }
+    return periodStart.atStartOfDay(zone).toInstant().toEpochMilli()
 }
 
 fun formatDateTime(epochMillis: Long): String {
