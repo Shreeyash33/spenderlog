@@ -13,6 +13,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.withLock
 
 class BudgetSetterWidgetReceiver : AppWidgetProvider() {
 
@@ -22,9 +23,12 @@ class BudgetSetterWidgetReceiver : AppWidgetProvider() {
         appWidgetIds: IntArray
     ) {
         val pendingResult = goAsync()
+        val appContext = context.applicationContext
         CoroutineScope(Dispatchers.IO).launch {
             try {
-                refreshAllWidgets(context)
+                widgetOpMutex.withLock {
+                    refreshAllWidgets(appContext)
+                }
             } finally {
                 pendingResult.finish()
             }
@@ -40,9 +44,12 @@ class BudgetSetterWidgetReceiver : AppWidgetProvider() {
         // Persist synchronously: the refresh below re-reads options on a background thread.
         appWidgetManager.updateAppWidgetOptions(appWidgetId, newOptions)
         val pendingResult = goAsync()
+        val appContext = context.applicationContext
         CoroutineScope(Dispatchers.IO).launch {
             try {
-                refreshAllWidgets(context)
+                widgetOpMutex.withLock {
+                    refreshAllWidgets(appContext)
+                }
             } finally {
                 pendingResult.finish()
             }
@@ -56,13 +63,18 @@ class BudgetSetterWidgetReceiver : AppWidgetProvider() {
                 ?: intent.getFloatExtra(EXTRA_VALUE, -1f).takeIf { it >= 0.0 }?.toDouble()
             if (value != null) {
                 val pendingResult = goAsync()
+                val appContext = context.applicationContext
                 CoroutineScope(Dispatchers.IO).launch {
                     try {
-                        val container = getAppContainer(context)
-                        if (container.settingsRepository.budgetControl.first() == "OVERRIDE") {
-                            container.settingsRepository.setDayBudgetOverride(value)
-                            refreshAllWidgets(context)
+                        widgetOpMutex.withLock {
+                            val container = getAppContainer(appContext)
+                            if (container.settingsRepository.budgetControl.first() == "OVERRIDE") {
+                                container.settingsRepository.setDayBudgetOverride(value)
+                                refreshAllWidgets(appContext)
+                            }
                         }
+                    } catch (e: Exception) {
+                        android.util.Log.e("BudgetSetterWidget", "Failed to set budget override", e)
                     } finally {
                         pendingResult.finish()
                     }

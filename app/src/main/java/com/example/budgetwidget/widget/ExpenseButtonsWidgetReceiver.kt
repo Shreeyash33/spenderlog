@@ -5,6 +5,9 @@ import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
 import android.content.Context
 import android.content.Intent
+import android.os.Handler
+import android.os.Looper
+import android.util.Log
 import android.view.View
 import android.widget.RemoteViews
 import com.example.budgetwidget.R
@@ -15,6 +18,7 @@ import com.example.budgetwidget.util.parsePresetButtons
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.withLock
 
 class ExpenseButtonsWidgetReceiver : AppWidgetProvider() {
 
@@ -26,7 +30,9 @@ class ExpenseButtonsWidgetReceiver : AppWidgetProvider() {
         val pendingResult = goAsync()
         CoroutineScope(Dispatchers.IO).launch {
             try {
-                refreshAllWidgets(context)
+                widgetOpMutex.withLock {
+                    refreshAllWidgets(context.applicationContext)
+                }
             } finally {
                 pendingResult.finish()
             }
@@ -44,7 +50,9 @@ class ExpenseButtonsWidgetReceiver : AppWidgetProvider() {
         val pendingResult = goAsync()
         CoroutineScope(Dispatchers.IO).launch {
             try {
-                refreshAllWidgets(context)
+                widgetOpMutex.withLock {
+                    refreshAllWidgets(context.applicationContext)
+                }
             } finally {
                 pendingResult.finish()
             }
@@ -60,15 +68,20 @@ class ExpenseButtonsWidgetReceiver : AppWidgetProvider() {
                 ?: -1.0
             if (amount > 0.0) {
                 val pendingResult = goAsync()
+                val appContext = context.applicationContext
                 CoroutineScope(Dispatchers.IO).launch {
                     try {
-                        getAppContainer(context).transactionDao.insert(
-                            TransactionEntity(
-                                amount = amount,
-                                timestamp = System.currentTimeMillis()
+                        widgetOpMutex.withLock {
+                            getAppContainer(appContext).transactionDao.insert(
+                                TransactionEntity(
+                                    amount = amount,
+                                    timestamp = System.currentTimeMillis()
+                                )
                             )
-                        )
-                        refreshAllWidgets(context)
+                            refreshAllWidgets(appContext)
+                        }
+                    } catch (e: Exception) {
+                        Log.e("ExpenseButtonsWidget", "Failed to insert preset transaction", e)
                     } finally {
                         pendingResult.finish()
                     }
@@ -160,7 +173,7 @@ private fun presetAddPendingIntent(
         context,
         requestCode,
         intent,
-        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        PendingIntent.FLAG_CANCEL_CURRENT or PendingIntent.FLAG_IMMUTABLE
     )
 }
 

@@ -6,10 +6,17 @@ import android.content.Context
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+
+/** Serializes widget operations so rapid button taps don't lose transactions. */
+internal val widgetOpMutex = Mutex()
 
 fun updateWidget(context: Context) {
     CoroutineScope(Dispatchers.IO).launch {
-        refreshAllWidgets(context)
+        widgetOpMutex.withLock {
+            refreshAllWidgets(context.applicationContext)
+        }
     }
 }
 
