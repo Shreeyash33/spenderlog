@@ -1148,7 +1148,7 @@ private fun DataSection(
     Column(modifier = Modifier.fillMaxWidth()) {
         SectionHeader("Backup")
         Spacer(modifier = Modifier.height(3.dp))
-        HelperText("Export a CSV you can re-import on another phone")
+        HelperText("Export/import transactions only (CSV). Savings and settings are not included.")
 
         Row(
             modifier = Modifier

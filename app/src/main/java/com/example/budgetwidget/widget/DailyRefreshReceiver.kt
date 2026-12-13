@@ -12,17 +12,21 @@ import kotlinx.coroutines.launch
 
 class DailyRefreshReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent?) {
+        // Re-arm the next midnight alarm so the daily refresh continues indefinitely.
+        // Using FLAG_UPDATE_CURRENT with a fixed request code prevents duplicate alarms.
+        DailyRefreshScheduler.schedule(context)
         val pendingResult = goAsync()
+        val appContext = context.applicationContext
         CoroutineScope(Dispatchers.IO).launch {
             try {
-                val container = AppContainer.getInstance(context)
+                val container = AppContainer.getInstance(appContext)
                 val months = container.settingsRepository.retentionMonths.first()
                 RetentionPolicy.pruneExpired(
                     container.transactionDao,
                     container.savingsDao,
                     months
                 )
-                refreshAllWidgets(context)
+                refreshAllWidgets(appContext)
             } finally {
                 pendingResult.finish()
             }

@@ -42,8 +42,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import com.example.budgetwidget.AppContainer
 import com.example.budgetwidget.data.TransactionEntity
 import com.example.budgetwidget.ui.theme.SpenderLogTheme
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
+import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.launch
 
 class QuickInputActivity : ComponentActivity() {
@@ -193,19 +192,30 @@ class QuickInputActivity : ComponentActivity() {
         }
     }
 
+    private var isSubmitting = false
+
     private fun onSubmit(context: Context, amountText: String) {
+        if (isSubmitting) return
         val parsed = amountText.toDoubleOrNull()
         if (parsed != null && parsed > 0.0) {
-            CoroutineScope(Dispatchers.Main.immediate).launch {
-                AppContainer(context).transactionDao.insert(
-                    TransactionEntity(
-                        amount = parsed,
-                        timestamp = System.currentTimeMillis()
+            isSubmitting = true
+            lifecycleScope.launch {
+                try {
+                    AppContainer(context).transactionDao.insert(
+                        TransactionEntity(
+                            amount = parsed,
+                            timestamp = System.currentTimeMillis()
+                        )
                     )
-                )
-                updateWidget(context)
+                    updateWidget(context)
+                } catch (e: Exception) {
+                    // Transaction failure is reported rather than silently ignored.
+                    android.util.Log.e("QuickInputActivity", "Failed to insert transaction", e)
+                } finally {
+                    isSubmitting = false
+                    finish()
+                }
             }
-            finish()
         }
     }
 }

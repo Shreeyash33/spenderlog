@@ -85,6 +85,12 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import java.io.BufferedReader
+import java.time.Instant
+import java.time.ZoneId
+
+/** Maximum CSV import size to avoid out-of-memory on very large files. */
+private const val MAX_IMPORT_BYTES = 5_000_000L // 5 MB
 
 class AppViewModel(private val container: AppContainer) : ViewModel() {
 
@@ -293,8 +299,17 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
                     dataStatus = "Import failed"
                     return@launch
                 }
-                val text = input.use { it.readBytes().toString(Charsets.UTF_8) }
+                val size = container.appContext.contentResolver.openInputStream(uri)?.use { it.available() } ?: 0
+                if (size > MAX_IMPORT_BYTES) {
+                    dataStatus = "Import failed: file too large"
+                    return@launch
+                }
+                val text = input.use { it.bufferedReader().readText() }
                 val parsed = decodeCsv(text)
+                if (parsed.invalid > 0 && parsed.rows.isEmpty()) {
+                    dataStatus = "Import failed: no valid rows found (${parsed.invalid} invalid)"
+                    return@launch
+                }
                 val existing = HashSet<Pair<Long, Double>>()
                 container.transactionDao.getAll().forEach { existing.add(it.timestamp to it.amount) }
                 var imported = 0
@@ -308,6 +323,10 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
                         toInsert.add(TransactionEntity(amount = amount, timestamp = timestamp))
                         imported++
                     }
+                }
+                if (toInsert.isEmpty()) {
+                    dataStatus = "Imported $imported, skipped $skipped duplicate(s), ${parsed.invalid} invalid"
+                    return@launch
                 }
                 container.transactionDao.insertAll(toInsert)
                 val months = container.settingsRepository.retentionMonths.first()
@@ -331,14 +350,23 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
 
     suspend fun getSpentToday(): Double {
         val start = dayStartMillis(0)
-        return getDaySum(start, start + 86_400_000L - 1)
+        val zone = ZoneId.systemDefault()
+        val end = Instant.ofEpochMilli(start)
+            .atZone(zone)
+            .plusDays(1)
+            .toLocalDate()
+            .atStartOfDay(zone)
+            .toInstant()
+            .toEpochMilli() - 1
+        return getDaySum(start, end)
     }
 
     suspend fun getSpentForDay(timestamp: Long): Double {
-        val zone = java.time.ZoneId.systemDefault()
-        val date = java.time.Instant.ofEpochMilli(timestamp).atZone(zone).toLocalDate()
+        val zone = ZoneId.systemDefault()
+        val date = Instant.ofEpochMilli(timestamp).atZone(zone).toLocalDate()
         val start = date.atStartOfDay(zone).toInstant().toEpochMilli()
-        return getDaySum(start, start + 86_400_000L - 1)
+        val end = date.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli() - 1
+        return getDaySum(start, end)
     }
 
     companion object {

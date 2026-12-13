@@ -90,7 +90,9 @@ fun HomeScreen(
     val dayStarts = remember(today) { (29 downTo 0).map { dayStartMillis(-it) } }
     val spentByStart = remember(transactions, dayStarts) {
         dayStarts.associate { start ->
-            val end = start + 86_400_000L - 1
+            val zone = ZoneId.systemDefault()
+            val date = Instant.ofEpochMilli(start).atZone(zone).toLocalDate()
+            val end = date.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli() - 1
             start to transactions.filter { it.timestamp in start..end }.sumOf { it.amount }
         }
     }

@@ -14,15 +14,15 @@ fun effectiveInstalledAt(installedAt: Long): Long {
 
 fun countActiveDaysInMonth(
     year: Int, month: Int, installedAt: Long,
-    noBudgetDays: String, weekendNoBudget: Boolean, weekendDays: String
+    noBudgetDays: String, weekendNoBudget: Boolean, weekendDays: String,
+    reference: LocalDate = LocalDate.now()
 ): Int {
     val zone = ZoneId.systemDefault()
     val monthStart = LocalDate.of(year, month, 1)
     val lastDay = LocalDate.of(year, month, monthDayCount(year, month))
-    val today = LocalDate.now()
     val installDate = Instant.ofEpochMilli(installedAt).atZone(zone).toLocalDate()
     val firstDay = maxOf(monthStart, installDate)
-    val endDay = minOf(today, lastDay)
+    val endDay = minOf(reference, lastDay)
     if (firstDay.isAfter(endDay)) return 0
     var count = 0
     var day = firstDay
@@ -47,7 +47,8 @@ fun baseDailyBudget(
         BudgetMode.MONTHLY -> {
             val days = countActiveDaysInMonth(
                 reference.year, reference.monthValue, installedAt,
-                settings.noBudgetDays, settings.weekendNoBudget, settings.weekendDays
+                settings.noBudgetDays, settings.weekendNoBudget, settings.weekendDays,
+                reference
             )
             if (days == 0) settings.budgetLimit else settings.budgetLimit / days
         }
@@ -62,13 +63,14 @@ fun dayBudget(
 ): Double {
     val zone = ZoneId.systemDefault()
     val installed = effectiveInstalledAt(installedAt)
-    val installStart = Instant.ofEpochMilli(installed)
+    val installDate = Instant.ofEpochMilli(installed)
         .atZone(zone)
         .toLocalDate()
-        .atStartOfDay(zone)
-        .toInstant()
-        .toEpochMilli()
-    if (dayStart + 86_400_000L - 1 < installStart) return 0.0
+    // Calendar-aware: compare dates instead of 24-hour millisecond arithmetic,
+    // which breaks across DST transitions (23- or 25-hour days).
+    val dayDate = Instant.ofEpochMilli(dayStart).atZone(zone).toLocalDate()
+    if (dayDate.isBefore(installDate)) return 0.0
+    val installStart = installDate.atStartOfDay(zone).toInstant().toEpochMilli()
     val mode = BudgetMode.fromString(settings.budgetMode)
     val overrideStart = periodStartMillis(mode.name, dayStart)
     if (settings.budgetControl == "OVERRIDE" && override != null &&
