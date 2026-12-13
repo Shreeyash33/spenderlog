@@ -79,6 +79,7 @@ import com.example.budgetwidget.ui.theme.AppBackground
 import com.example.budgetwidget.ui.theme.GlassDivider
 import com.example.budgetwidget.ui.theme.GlassPalette
 import com.example.budgetwidget.ui.theme.LocalGlassPalette
+import com.example.budgetwidget.util.dayEndMillis
 import com.example.budgetwidget.util.dayStartMillis
 import com.example.budgetwidget.widget.updateWidget
 import kotlinx.coroutines.Dispatchers
@@ -210,6 +211,21 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
 
     suspend fun saveReminderEnabled(value: Boolean) {
         container.settingsRepository.setReminderEnabled(value)
+    }
+
+    suspend fun saveSavingsMode(value: String) {
+        container.settingsRepository.setSavingsMode(value)
+        refreshWidget()
+    }
+
+    suspend fun saveSavingsAmount(value: Double) {
+        container.settingsRepository.setSavingsAmount(value)
+        refreshWidget()
+    }
+
+    suspend fun saveUseDST(value: Boolean) {
+        container.settingsRepository.setUseDST(value)
+        refreshWidget()
     }
 
     suspend fun countOlderThan(months: Long): Int {
@@ -348,24 +364,21 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
         updateWidget(container.appContext)
     }
 
-    suspend fun getSpentToday(): Double {
+    suspend fun getSpentToday(useDST: Boolean): Double {
         val start = dayStartMillis(0)
-        val zone = ZoneId.systemDefault()
-        val end = Instant.ofEpochMilli(start)
-            .atZone(zone)
-            .plusDays(1)
-            .toLocalDate()
-            .atStartOfDay(zone)
-            .toInstant()
-            .toEpochMilli() - 1
+        val end = dayEndMillis(0, useDST)
         return getDaySum(start, end)
     }
 
-    suspend fun getSpentForDay(timestamp: Long): Double {
+    suspend fun getSpentForDay(timestamp: Long, useDST: Boolean): Double {
         val zone = ZoneId.systemDefault()
         val date = Instant.ofEpochMilli(timestamp).atZone(zone).toLocalDate()
         val start = date.atStartOfDay(zone).toInstant().toEpochMilli()
-        val end = date.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli() - 1
+        val end = if (useDST) {
+            date.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli() - 1
+        } else {
+            start + 86_400_000L - 1
+        }
         return getDaySum(start, end)
     }
 

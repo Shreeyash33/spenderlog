@@ -294,6 +294,40 @@ fun GuideScreen(
             )
         }
 
+        GlassCard {
+            SectionHeader("Widget layout examples")
+            Spacer(modifier = Modifier.height(6.dp))
+            Text(
+                text = "SpenderLog widgets work on any home screen grid. Here are a few arrangements that fit common launcher grids.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Spacer(modifier = Modifier.height(6.dp))
+            WidgetLayoutExample(
+                title = "4×6 grid (compact phone)",
+                body = "Top row: Custom add (1×1) | Refresh (1×1) | Analytics (2×1)\n" +
+                    "Second row: Expense buttons (4×2)\n" +
+                    "Third row: Budget setter (4×1) | Widget colour (1×1)"
+            )
+            WidgetLayoutExample(
+                title = "5×8 grid (large phone)",
+                body = "Top row: App icon (1×1) | Refresh (1×1) | Analytics (2×1)\n" +
+                    "Second row: Expense buttons (5×2)\n" +
+                    "Third row: Budget setter (4×1) | Widget colour (1×1)\n" +
+                    "Fourth row: Custom add (1×1) | Button size editor (1×1)"
+            )
+            WidgetLayoutExample(
+                title = "Tablet / wide grid",
+                body = "Top row: Custom add (1×1) | Refresh (1×1) | Analytics (4×2)\n" +
+                    "Second row: Expense buttons (6×3) taking half the screen width\n" +
+                    "Third row: Budget setter (4×1) | Widget colour (1×1) | Button size (1×1)"
+            )
+            HelperText(
+                text = "To add a widget: long-press an empty spot on your home screen → Widgets → SpenderLog. " +
+                    "Resize by dragging the widget's edges. Not all launchers support resizing."
+            )
+        }
+
         Spacer(modifier = Modifier.height(8.dp))
     }
 }
@@ -351,4 +385,24 @@ private fun GuideField(
             .fillMaxWidth()
             .padding(top = 10.dp)
     )
+}
+
+@Composable
+private fun WidgetLayoutExample(title: String, body: String) {
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.onSurface
+        )
+        Spacer(modifier = Modifier.height(2.dp))
+        Text(
+            text = body,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+        GlassDivider(modifier = Modifier.padding(vertical = 6.dp))
+    }
 }

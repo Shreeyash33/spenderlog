@@ -92,8 +92,12 @@ private suspend fun buildAnalyticsWidget(
             budget = settings.budgetLimit
         }
     }
-    val spent = getAppContainer(context).transactionDao.sumBetween(start, dayEndMillis(0))
-    val left = budget - spent
+    val spent = getAppContainer(context).transactionDao.sumBetween(start, dayEndMillis(0, data.useDST))
+    val savingsAmount = when (settings.savingsMode) {
+        "DEDUCT" -> settings.savingsAmount.coerceAtLeast(0.0)
+        else -> 0.0
+    }
+    val left = budget - spent - savingsAmount
     val symbol = settings.currencySymbol
     val (widthDp, heightDp) = widgetSizeDp(manager, appWidgetId, ANALYTICS_FALLBACK_DP)
     // Thresholds span wide (4-column) and narrow (2-column) grids across 40..70dp cells instead of

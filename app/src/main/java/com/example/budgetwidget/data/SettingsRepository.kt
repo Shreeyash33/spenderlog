@@ -38,7 +38,10 @@ data class Settings(
     val trackingStartMillis: Long = 0L,
     val reminderEnabled: Boolean = false,
     val widgetButtonWidthDp: Int = 0,
-    val widgetButtonHeightDp: Int = 0
+    val widgetButtonHeightDp: Int = 0,
+    val savingsMode: String = "SEPARATE",
+    val savingsAmount: Double = 0.0,
+    val useDST: Boolean = false
 )
 
 data class DayBudgetOverride(val value: Double, val dayStart: Long)
@@ -82,6 +85,9 @@ class SettingsRepository(private val context: Context) {
         val KEY_DAY_OVERRIDE_DATE = longPreferencesKey("day_override_date")
         val KEY_REMINDER_ENABLED = booleanPreferencesKey("reminder_enabled")
         val KEY_LAST_REMINDER_PERIOD = longPreferencesKey("last_reminder_period")
+        val KEY_SAVINGS_MODE = stringPreferencesKey("savings_mode")
+        val KEY_SAVINGS_AMOUNT = doublePreferencesKey("savings_amount")
+        val KEY_USE_DST = booleanPreferencesKey("use_dst")
     }
 
     val currencySymbol: Flow<String> = context.dataStore.data.map { prefs ->
@@ -180,6 +186,18 @@ class SettingsRepository(private val context: Context) {
 
     val lastReminderPeriod: Flow<Long> = context.dataStore.data.map { prefs ->
         prefs[Keys.KEY_LAST_REMINDER_PERIOD] ?: -1L
+    }
+
+    val savingsMode: Flow<String> = context.dataStore.data.map { prefs ->
+        prefs[Keys.KEY_SAVINGS_MODE] ?: "SEPARATE"
+    }
+
+    val useDST: Flow<Boolean> = context.dataStore.data.map { prefs ->
+        prefs[Keys.KEY_USE_DST] ?: false
+    }
+
+    val savingsAmount: Flow<Double> = context.dataStore.data.map { prefs ->
+        prefs[Keys.KEY_SAVINGS_AMOUNT] ?: 0.0
     }
 
     suspend fun setCurrencySymbol(value: String) {
@@ -313,6 +331,24 @@ class SettingsRepository(private val context: Context) {
         }
     }
 
+    suspend fun setSavingsMode(value: String) {
+        context.dataStore.edit { prefs ->
+            prefs[Keys.KEY_SAVINGS_MODE] = value
+        }
+    }
+
+    suspend fun setUseDST(value: Boolean) {
+        context.dataStore.edit { prefs ->
+            prefs[Keys.KEY_USE_DST] = value
+        }
+    }
+
+    suspend fun setSavingsAmount(value: Double) {
+        context.dataStore.edit { prefs ->
+            prefs[Keys.KEY_SAVINGS_AMOUNT] = value
+        }
+    }
+
     fun observeSettings(): Flow<Settings> {
         val base = combine(currencySymbol, budgetMode, budgetLimit, presets, installedAt) { symbol, mode, limit, preset, installed ->
             Settings(
@@ -346,7 +382,10 @@ class SettingsRepository(private val context: Context) {
         val withRetention = combine(withTrackingStart, retentionMonths) { s, v ->
             s.copy(retentionMonths = v)
         }
-        return combine(withRetention, reminderEnabled) { s, v -> s.copy(reminderEnabled = v) }
+        val withReminder = combine(withRetention, reminderEnabled) { s, v -> s.copy(reminderEnabled = v) }
+        val withSavingsMode = combine(withReminder, savingsMode) { s, v -> s.copy(savingsMode = v) }
+        val withSavingsAmount = combine(withSavingsMode, savingsAmount) { s, v -> s.copy(savingsAmount = v) }
+        return combine(withSavingsAmount, useDST) { s, v -> s.copy(useDST = v) }
     }
 
     companion object {

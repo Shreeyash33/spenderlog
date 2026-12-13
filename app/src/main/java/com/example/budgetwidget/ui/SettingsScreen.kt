@@ -130,6 +130,15 @@ fun SettingsScreen(
     var stagedReminderEnabled by remember(settings.reminderEnabled) {
         mutableStateOf(settings.reminderEnabled)
     }
+    var stagedSavingsMode by remember(settings.savingsMode) {
+        mutableStateOf(settings.savingsMode)
+    }
+    var stagedSavingsAmount by remember(settings.savingsAmount) {
+        mutableStateOf(settings.savingsAmount)
+    }
+    var stagedUseDST by remember(settings.useDST) {
+        mutableStateOf(settings.useDST)
+    }
     var keepForever by remember(settings.retentionMonths) {
         mutableStateOf(settings.retentionMonths <= RetentionPolicy.FOREVER)
     }
@@ -201,7 +210,10 @@ fun SettingsScreen(
         stagedWeekendNoBudget != settings.weekendNoBudget ||
         stagedTheme != settings.themeMode ||
         stagedReminderEnabled != settings.reminderEnabled ||
-        stagedRetention != settings.retentionMonths
+        stagedRetention != settings.retentionMonths ||
+        stagedSavingsMode != settings.savingsMode ||
+        stagedSavingsAmount != settings.savingsAmount ||
+        stagedUseDST != settings.useDST
     val canSave = hasChanges && isBudgetValid && isPresetsValid && isOverrideValid
 
     val persist: suspend () -> Unit = {
@@ -221,6 +233,9 @@ fun SettingsScreen(
             viewModel.saveThemeMode(stagedTheme)
             viewModel.saveReminderEnabled(stagedReminderEnabled)
             viewModel.saveRetentionMonths(stagedRetention)
+            viewModel.saveSavingsMode(stagedSavingsMode)
+            viewModel.saveSavingsAmount(stagedSavingsAmount)
+            viewModel.saveUseDST(stagedUseDST)
             val removed = viewModel.pruneExpiredData()
             snackbarHostState.showSnackbar(
                 if (removed > 0) {
@@ -327,6 +342,22 @@ fun SettingsScreen(
                 ReminderSection(
                     enabled = stagedReminderEnabled,
                     onEnabledChange = onReminderChange
+                )
+            }
+
+            GlassCard {
+                SavingsSection(
+                    mode = stagedSavingsMode,
+                    onModeChange = { stagedSavingsMode = it },
+                    amount = stagedSavingsAmount,
+                    onAmountChange = { stagedSavingsAmount = it }
+                )
+            }
+
+            GlassCard {
+                DSTSection(
+                    enabled = stagedUseDST,
+                    onEnabledChange = { stagedUseDST = it }
                 )
             }
 
@@ -910,6 +941,84 @@ private fun ReminderSection(
                 "The message covers both cases: a forgotten expense, or a budget you " +
                     "meant to set to zero. A zero budget is never reminded."
             )
+        }
+    }
+}
+
+private val savingsModeOptions = listOf("SEPARATE", "COMPUTED", "DEDUCT")
+
+@Composable
+private fun SavingsSection(
+    mode: String,
+    onModeChange: (String) -> Unit,
+    amount: Double,
+    onAmountChange: (Double) -> Unit
+) {
+    Column(modifier = Modifier.fillMaxWidth()) {
+        SectionHeader("Savings mode")
+        Spacer(modifier = Modifier.height(3.dp))
+        HelperText(
+            "SEPARATE: savings tracked independently. " +
+                "COMPUTED: savings shown as budget minus expenses. " +
+                "DEDUCT: remaining budget = budget minus expenses minus your chosen savings amount."
+        )
+        Spacer(modifier = Modifier.height(10.dp))
+        StringSegmentedRow(
+            options = savingsModeOptions,
+            selected = mode,
+            onSelected = onModeChange
+        )
+        if (mode == "DEDUCT") {
+            Spacer(modifier = Modifier.height(8.dp))
+            OutlinedTextField(
+                value = formatMoney(amount),
+                onValueChange = {
+                    val parsed = it.trim().toDoubleOrNull()
+                    if (parsed != null && parsed >= 0) {
+                        onAmountChange(parsed)
+                    }
+                },
+                label = { Text("Savings amount per period") },
+                placeholder = { Text("0") },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 8.dp)
+            )
+            HelperText(
+                text = "Subtracted from the remaining budget in the Analytics widget."
+            )
+        }
+    }
+}
+
+@Composable
+private fun DSTSection(
+    enabled: Boolean,
+    onEnabledChange: (Boolean) -> Unit
+) {
+    Column(modifier = Modifier.fillMaxWidth()) {
+        SectionHeader("Daylight saving time")
+        Spacer(modifier = Modifier.height(3.dp))
+        HelperText(
+            "When on, date and day-boundary calculations use calendar-aware logic, " +
+                "which handles 23- and 25-hour days during DST transitions. " +
+                "When off (default), simple 24-hour arithmetic is used."
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "Use daylight saving time",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.weight(1f)
+            )
+            Switch(checked = enabled, onCheckedChange = onEnabledChange)
         }
     }
 }

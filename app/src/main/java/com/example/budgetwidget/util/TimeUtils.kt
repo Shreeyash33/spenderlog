@@ -21,8 +21,14 @@ fun dayStartMillis(offsetDays: Int = 0): Long {
     return startOfDay
 }
 
-fun dayEndMillis(offsetDays: Int = 0): Long {
-    return dayStartMillis(offsetDays + 1) - 1
+fun dayEndMillis(offsetDays: Int = 0, useDST: Boolean = false): Long {
+    return if (useDST) {
+        // Calendar-aware: end of day in the system time zone (handles 23/25-hour DST days).
+        dayStartMillis(offsetDays + 1) - 1
+    } else {
+        // Simple 24-hour arithmetic: exactly 86,400,000 ms after day start.
+        dayStartMillis(offsetDays) + 86_400_000L - 1
+    }
 }
 
 /** Start of the active budget period containing [nowMillis], in the system time zone. */

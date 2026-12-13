@@ -11,13 +11,16 @@ import kotlinx.coroutines.flow.first
 internal data class WidgetData(
     val settings: Settings,
     val dayOverride: DayBudgetOverride?,
-    val spentToday: Double
+    val spentToday: Double,
+    val useDST: Boolean
 )
 
 internal suspend fun gatherWidgetData(context: Context): WidgetData {
     val container = getAppContainer(context)
     val settings = container.settingsRepository.observeSettings().first()
     val dayOverride = container.settingsRepository.dayBudgetOverride.first()
-    val spentToday = container.transactionDao.sumBetween(dayStartMillis(0), dayEndMillis(0))
-    return WidgetData(settings, dayOverride, spentToday)
+    val spentToday = container.transactionDao.sumBetween(
+        dayStartMillis(0), dayEndMillis(0, settings.useDST)
+    )
+    return WidgetData(settings, dayOverride, spentToday, settings.useDST)
 }
