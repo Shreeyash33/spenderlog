@@ -7,9 +7,19 @@ import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material3.Icon
 import androidx.compose.foundation.layout.Column
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.ui.draw.rotate
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -275,11 +285,11 @@ fun SettingsScreen(
         ) {
             GlassHeader(title = "Settings", subtitle = "Budgets, appearance and how long data stays")
 
-            GlassCard {
+            CollapsibleSection("Currency") {
                 CurrencySection(currencyText = currencyText, onCurrencyChange = { currencyText = it })
             }
 
-            GlassCard {
+            CollapsibleSection("Budget") {
                 BudgetSection(
                     selectedMode = selectedMode,
                     onModeSelected = { selectedMode = it },
@@ -292,7 +302,7 @@ fun SettingsScreen(
             }
 
             if (stagedControl == "OVERRIDE") {
-                GlassCard {
+                CollapsibleSection("Budget override amounts") {
                     OverrideAmountsSection(
                         currencySymbol = currencyText,
                         budgetAText = budgetAText,
@@ -305,7 +315,7 @@ fun SettingsScreen(
                 }
             }
 
-            GlassCard {
+            CollapsibleSection("Quick-add presets") {
                 PresetsSection(
                     presetsText = presetsText,
                     onPresetsChange = { presetsText = it },
@@ -313,7 +323,7 @@ fun SettingsScreen(
                 )
             }
 
-            GlassCard {
+            CollapsibleSection("No-budget days") {
                 NoBudgetDaysSection(
                     stagedNoBudgetDays = stagedNoBudgetDays,
                     onAddDateRange = { dates -> stagedNoBudgetDays = stagedNoBudgetDays + dates },
@@ -324,7 +334,7 @@ fun SettingsScreen(
                 )
             }
 
-            GlassCard {
+            CollapsibleSection("Weekend") {
                 WeekendSection(
                     stagedWeekendDays = stagedWeekendDays,
                     onToggleDay = { day ->
@@ -339,14 +349,14 @@ fun SettingsScreen(
                 )
             }
 
-            GlassCard {
+            CollapsibleSection("Tracking reminder") {
                 ReminderSection(
                     enabled = stagedReminderEnabled,
                     onEnabledChange = onReminderChange
                 )
             }
 
-            GlassCard {
+            CollapsibleSection("Savings mode") {
                 SavingsSection(
                     mode = stagedSavingsMode,
                     onModeChange = { stagedSavingsMode = it },
@@ -355,21 +365,21 @@ fun SettingsScreen(
                 )
             }
 
-            GlassCard {
+            CollapsibleSection("Daylight saving time") {
                 DSTSection(
                     enabled = stagedUseDST,
                     onEnabledChange = { stagedUseDST = it }
                 )
             }
 
-            GlassCard {
+            CollapsibleSection("Appearance") {
                 AppearanceSection(
                     stagedTheme = stagedTheme,
                     onThemeSelected = { stagedTheme = it }
                 )
             }
 
-            GlassCard {
+            CollapsibleSection("Data retention") {
                 RetentionSection(
                     keepForever = keepForever,
                     onKeepForeverChange = {
@@ -392,7 +402,7 @@ fun SettingsScreen(
                 )
             }
 
-            GlassCard {
+            CollapsibleSection("Delete data") {
                 DeleteDataSection(
                     onDeleteAll = {
                         scope.launch {
@@ -403,7 +413,7 @@ fun SettingsScreen(
                 )
             }
 
-            GlassCard {
+            CollapsibleSection("Backup (CSV)") {
                 DataSection(
                     dataStatus = dataStatus,
                     onExport = { uri -> viewModel.exportCsvTo(uri) },
@@ -411,7 +421,7 @@ fun SettingsScreen(
                 )
             }
 
-            GlassCard {
+            CollapsibleSection("About") {
                 AboutSection()
             }
 
@@ -1411,5 +1421,47 @@ private fun trimNumber(value: Double): String {
         value.toLong().toString()
     } else {
         value.toString()
+    }
+}
+
+/** A settings section with a clickable header that expands/collapses its content. */
+@Composable
+fun CollapsibleSection(
+    title: String,
+    initiallyExpanded: Boolean = true,
+    content: @Composable () -> Unit
+) {
+    var expanded by remember { mutableStateOf(initiallyExpanded) }
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable { expanded = !expanded },
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.weight(1f)
+            )
+            Icon(
+                imageVector = Icons.Default.ArrowDropDown,
+                contentDescription = if (expanded) "Collapse $title" else "Expand $title",
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.rotate(if (expanded) 0f else 180f)
+            )
+        }
+        Spacer(modifier = Modifier.height(4.dp))
+        AnimatedVisibility(
+            visible = expanded,
+            enter = expandVertically(animationSpec = tween(200)) + fadeIn(),
+            exit = shrinkVertically(animationSpec = tween(200)) + fadeOut()
+        ) {
+            GlassCard {
+                content()
+            }
+        }
     }
 }
