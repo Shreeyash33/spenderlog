@@ -7,6 +7,7 @@ import android.content.Context
 import android.content.Intent
 import android.widget.RemoteViews
 import com.example.budgetwidget.R
+import com.example.budgetwidget.util.formatMoney
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -67,6 +68,8 @@ private fun buildRefreshWidget(context: Context, data: WidgetData): RemoteViews 
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
     )
     views.setOnClickPendingIntent(R.id.widget_refresh_root, pendingIntent)
+    val symbol = data.settings.currencySymbol.ifEmpty { "\u20B9" }
+    views.setTextViewText(R.id.widget_refresh_spent, "$symbol ${formatMoney(data.spentToday)} today")
     applyWidgetBackground(views, widgetCustomColorArgb(context, data.settings))
     return views
 }

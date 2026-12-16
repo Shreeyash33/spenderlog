@@ -56,6 +56,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.budgetwidget.data.BudgetMode
 import com.example.budgetwidget.data.RetentionPolicy
@@ -1013,10 +1014,12 @@ private fun DSTSection(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = "Use daylight saving time",
+                text = "Daylight saving time",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.weight(1f)
+                modifier = Modifier.weight(1f),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
             Switch(checked = enabled, onCheckedChange = onEnabledChange)
         }
@@ -1314,6 +1317,69 @@ private fun AboutSection() {
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
+        Spacer(modifier = Modifier.height(16.dp))
+
+        Text(
+            text = "About",
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Text(
+            text = "SpenderLog is a personal expense tracker that helps you log spending, track savings, " +
+                "and manage budgets — all stored locally on your phone.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurface
+        )
+        Spacer(modifier = Modifier.height(12.dp))
+
+        Text(
+            text = "License",
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Text(
+            text = "MIT License\n\n" +
+                "Permission is hereby granted, free of charge, to any person obtaining a copy " +
+                "of this software and associated documentation files (the \"Software\"), to deal " +
+                "in the Software without restriction, including without limitation the rights " +
+                "to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies " +
+                "of the Software, and to permit persons to whom the Software is furnished to do so, " +
+                "subject to the following conditions:\n\n" +
+                "The above copyright notice and this permission notice shall be included in all " +
+                "copies or substantial portions of the Software.\n\n" +
+                "THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR " +
+                "IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, " +
+                "FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Spacer(modifier = Modifier.height(12.dp))
+
+        Text(
+            text = "Terms & Conditions",
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Text(
+            text = "Your data stays on your device. SpenderLog does not collect, transmit, " +
+                "or share any personal information. You are responsible for backing up your data " +
+                "using the Export CSV feature. Use of this app is at your own risk.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Spacer(modifier = Modifier.height(16.dp))
+
+        Text(
+            text = "Support SpenderLog",
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        OutlinedButton(
+            onClick = { /* Donation link — replace with your link */ },
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text(text = "Donate (link coming soon)")
+        }
     }
 }
 
