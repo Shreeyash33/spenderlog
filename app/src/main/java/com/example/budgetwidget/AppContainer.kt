@@ -5,6 +5,8 @@ import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import com.example.budgetwidget.data.AppDatabase
+import com.example.budgetwidget.data.BudgetPeriodDao
+import com.example.budgetwidget.data.BudgetPeriodEntity
 import com.example.budgetwidget.data.Settings
 import com.example.budgetwidget.data.SavingsDao
 import com.example.budgetwidget.data.SavingsEntity
@@ -27,6 +29,10 @@ class AppContainer(context: Context) {
 
     val savingsDao: SavingsDao by lazy {
         database.savingsDao()
+    }
+
+    val budgetPeriodDao: BudgetPeriodDao by lazy {
+        database.budgetPeriodDao()
     }
 
     val settingsRepository: SettingsRepository by lazy {
@@ -64,6 +70,8 @@ class BudgetViewModel(private val container: AppContainer) : ViewModel() {
     fun observeTransactions(): Flow<List<TransactionEntity>> = container.transactionDao.observeAll()
 
     fun observeSavings(): Flow<List<SavingsEntity>> = container.savingsDao.observeAll()
+
+    fun observeBudgetPeriods(): Flow<List<BudgetPeriodEntity>> = container.budgetPeriodDao.observeAll()
 
     suspend fun addSavings(amount: Double, timestamp: Long) {
         container.savingsDao.insert(

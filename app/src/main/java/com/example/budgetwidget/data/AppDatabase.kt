@@ -8,8 +8,8 @@ import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 
 @Database(
-    entities = [TransactionEntity::class, SavingsEntity::class],
-    version = 3,
+    entities = [TransactionEntity::class, SavingsEntity::class, BudgetPeriodEntity::class],
+    version = 4,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -17,6 +17,8 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun transactionDao(): TransactionDao
 
     abstract fun savingsDao(): SavingsDao
+
+    abstract fun budgetPeriodDao(): BudgetPeriodDao
 
     companion object {
         private val MIGRATION_2_3 = object : Migration(2, 3) {
@@ -34,6 +36,26 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `budget_periods` (" +
+                        "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                        "`amount` REAL NOT NULL, " +
+                        "`periodStart` INTEGER NOT NULL, " +
+                        "`periodType` TEXT NOT NULL)"
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_budget_periods_periodStart` " +
+                        "ON `budget_periods` (`periodStart`)"
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_budget_periods_periodType` " +
+                        "ON `budget_periods` (`periodType`)"
+                )
+            }
+        }
+
         @Volatile
         private var INSTANCE: AppDatabase? = null
 
@@ -44,7 +66,7 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     "expense_tracker.db"
                 )
-                    .addMigrations(MIGRATION_2_3)
+                    .addMigrations(MIGRATION_2_3, MIGRATION_3_4)
                     .fallbackToDestructiveMigration()
                     .build()
                     .also { INSTANCE = it }

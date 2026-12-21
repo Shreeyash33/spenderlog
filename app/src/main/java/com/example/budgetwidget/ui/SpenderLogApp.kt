@@ -73,6 +73,7 @@ import com.example.budgetwidget.AppContainer
 import com.example.budgetwidget.BudgetViewModel
 import com.example.budgetwidget.data.DayBudgetOverride
 import com.example.budgetwidget.data.RetentionPolicy
+import com.example.budgetwidget.data.BudgetPeriodEntity
 import com.example.budgetwidget.data.SavingsEntity
 import com.example.budgetwidget.data.Settings
 import com.example.budgetwidget.data.TransactionEntity
@@ -107,6 +108,8 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
 
     fun observeSavings(): Flow<List<SavingsEntity>> = budgetViewModel.observeSavings()
 
+    fun observeBudgetPeriods(): Flow<List<BudgetPeriodEntity>> = budgetViewModel.observeBudgetPeriods()
+
     suspend fun addSavings(amount: Double, timestamp: Long) {
         budgetViewModel.addSavings(amount, timestamp)
     }
@@ -117,6 +120,29 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
 
     suspend fun deleteSavings(saving: SavingsEntity) {
         budgetViewModel.deleteSavings(saving)
+    }
+
+    suspend fun saveBudgetPeriod(amount: Double, periodStart: Long, periodType: String) {
+        container.budgetPeriodDao.insert(
+            BudgetPeriodEntity(amount = amount, periodStart = periodStart, periodType = periodType)
+        )
+        refreshWidget()
+    }
+
+    suspend fun updateBudgetPeriod(id: Long, amount: Double, periodStart: Long, periodType: String) {
+        container.budgetPeriodDao.update(
+            BudgetPeriodEntity(id = id, amount = amount, periodStart = periodStart, periodType = periodType)
+        )
+        refreshWidget()
+    }
+
+    suspend fun deleteBudgetPeriod(budgetPeriod: BudgetPeriodEntity) {
+        container.budgetPeriodDao.delete(budgetPeriod)
+        refreshWidget()
+    }
+
+    suspend fun getBudgetPeriodsBetween(start: Long, end: Long): List<BudgetPeriodEntity> {
+        return container.budgetPeriodDao.getBetween(start, end)
     }
 
     suspend fun addTransaction(amount: Double, timestamp: Long) {
@@ -430,6 +456,9 @@ fun SpenderLogApp() {
     val savings by appViewModel.observeSavings().collectAsStateWithLifecycle(
         initialValue = emptyList()
     )
+    val budgetPeriods by appViewModel.observeBudgetPeriods().collectAsStateWithLifecycle(
+        initialValue = emptyList()
+    )
 
     var selectedTab by rememberSaveable { mutableStateOf(0) }
     var drawerOpen by rememberSaveable { mutableStateOf(false) }
@@ -468,7 +497,8 @@ fun SpenderLogApp() {
                             viewModel = appViewModel,
                             settings = settings,
                             transactions = transactions,
-                            savings = savings
+                            savings = savings,
+                            budgetPeriods = budgetPeriods
                         )
                         2 -> WidgetsScreen(
                             modifier = Modifier.fillMaxSize(),

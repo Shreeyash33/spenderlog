@@ -18,6 +18,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.KeyboardArrowDown
@@ -31,6 +33,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -50,6 +53,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.example.budgetwidget.data.BudgetPeriodEntity
 import com.example.budgetwidget.data.SavingsEntity
 import com.example.budgetwidget.data.Settings
 import com.example.budgetwidget.data.TransactionEntity
@@ -72,7 +76,8 @@ import java.util.Locale
 private data class DayEntry(
     val date: LocalDate,
     val transactions: List<TransactionEntity>,
-    val total: Double
+    val total: Double,
+    val budgetPeriod: BudgetPeriodEntity? = null
 )
 
 private data class MonthEntry(
@@ -145,17 +150,22 @@ fun HistoryScreen(
     viewModel: AppViewModel,
     settings: Settings,
     transactions: List<TransactionEntity>,
-    savings: List<SavingsEntity>
+    savings: List<SavingsEntity>,
+    budgetPeriods: List<BudgetPeriodEntity>
 ) {
     val zone = ZoneId.systemDefault()
-    val monthEntries: List<MonthEntry> = remember(transactions) {
+    val monthEntries: List<MonthEntry> = remember(transactions, budgetPeriods) {
         transactions
             .groupBy { Instant.ofEpochMilli(it.timestamp).atZone(zone).toLocalDate() }
             .map { (date, dayTransactions) ->
                 DayEntry(
                     date = date,
                     transactions = dayTransactions.sortedByDescending { it.timestamp },
-                    total = dayTransactions.sumOf { it.amount }
+                    total = dayTransactions.sumOf { it.amount },
+                    budgetPeriod = budgetPeriods.firstOrNull { bp ->
+                        bp.periodType == "DAILY" &&
+                            Instant.ofEpochMilli(bp.periodStart).atZone(zone).toLocalDate() == date
+                    }
                 )
             }
             .sortedByDescending { it.date }
@@ -179,6 +189,8 @@ fun HistoryScreen(
     var editingSaving by remember { mutableStateOf<SavingsEntity?>(null) }
     var deletingSaving by remember { mutableStateOf<SavingsEntity?>(null) }
     var addingSaving by remember { mutableStateOf(false) }
+    var editingBudget by remember { mutableStateOf<BudgetPeriodEntity?>(null) }
+    var budgetAmountText by remember { mutableStateOf("") }
     var pendingHistoryDelete by remember { mutableStateOf<HistoryDeleteTarget?>(null) }
     var pendingDeleteCount by remember { mutableStateOf<Int?>(null) }
     var pendingDeleteTotal by remember { mutableStateOf(0.0) }
@@ -342,15 +354,38 @@ fun HistoryScreen(
                                         overflow = TextOverflow.Ellipsis,
                                         modifier = Modifier.weight(1f)
                                     )
-                                    Text(
-                                        text = "${settings.currencySymbol} ${formatMoney(day.total)}",
-                                        style = MaterialTheme.typography.bodyMedium.copy(
-                                            fontFeatureSettings = "tnum",
-                                            fontWeight = FontWeight.Medium
-                                        ),
-                                        color = MaterialTheme.colorScheme.onSurface,
-                                        maxLines = 1
-                                    )
+                                    Column(
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Text(
+                                            text = "${settings.currencySymbol} ${formatMoney(day.total)}",
+                                            style = MaterialTheme.typography.bodyMedium.copy(
+                                                fontFeatureSettings = "tnum",
+                                                fontWeight = FontWeight.Medium
+                                            ),
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                            maxLines = 1
+                                        )
+                                        if (day.budgetPeriod != null) {
+                                            Text(
+                                                text = "Budget: ${settings.currencySymbol} ${formatMoney(day.budgetPeriod.amount)}",
+                                                style = MaterialTheme.typography.labelSmall.copy(
+                                                    fontFeatureSettings = "tnum"
+                                                ),
+                                                color = MaterialTheme.colorScheme.primary,
+                                                maxLines = 1
+                                            )
+                                        } else {
+                                            Text(
+                                                text = "No budget set",
+                                                style = MaterialTheme.typography.labelSmall.copy(
+                                                    fontFeatureSettings = "tnum"
+                                                ),
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                maxLines = 1
+                                            )
+                                        }
+                                    }
                                 }
                                 if (index < month.days.lastIndex) {
                                     GlassDivider(modifier = Modifier.padding(start = 20.dp, end = 20.dp))
@@ -385,12 +420,48 @@ fun HistoryScreen(
                                 text = dayEntry.date.format(modalTitleFormatter),
                                 style = MaterialTheme.typography.titleLarge
                             )
-                            Text(
-                                text = "${settings.currencySymbol} ${formatMoney(dayEntry.total)}",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.primary,
-                                fontWeight = FontWeight.SemiBold
-                            )
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "${settings.currencySymbol} ${formatMoney(dayEntry.total)}",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                                if (dayEntry.budgetPeriod != null) {
+                                    Text(
+                                        text = " · Budget: ${settings.currencySymbol} ${formatMoney(dayEntry.budgetPeriod.amount)}",
+                                        style = MaterialTheme.typography.bodyMedium.copy(
+                                            fontWeight = FontWeight.Medium
+                                        ),
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                } else {
+                                    Text(
+                                        text = " · No budget",
+                                        style = MaterialTheme.typography.bodyMedium.copy(
+                                            fontWeight = FontWeight.Medium
+                                        ),
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                IconButton(
+                                    onClick = {
+                                        editingBudget = dayEntry.budgetPeriod
+                                        budgetAmountText = dayEntry.budgetPeriod?.amount?.toString() ?: ""
+                                    },
+                                    modifier = Modifier.size(38.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.Edit,
+                                        contentDescription = "Edit budget",
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(19.dp)
+                                    )
+                                }
+                            }
                         }
                         Text(
                             text = if (dayEntry.transactions.size == 1) "1 entry" else "${dayEntry.transactions.size} entries",
@@ -514,6 +585,76 @@ fun HistoryScreen(
             },
             dismissButton = {
                 TextButton(onClick = { deletingTransaction = null }) { Text("Back") }
+            }
+        )
+    }
+
+    editingBudget?.let { budgetPeriod ->
+        val periodZone = ZoneId.systemDefault()
+        val periodDate = Instant.ofEpochMilli(budgetPeriod.periodStart).atZone(periodZone).toLocalDate()
+        AlertDialog(
+            onDismissRequest = {
+                editingBudget = null
+                budgetAmountText = ""
+            },
+            shape = RoundedCornerShape(24.dp),
+            containerColor = MaterialTheme.colorScheme.surface,
+            title = { Text("Edit budget for ${periodDate.format(modalTitleFormatter)}") },
+            text = {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    OutlinedTextField(
+                        value = budgetAmountText,
+                        onValueChange = { budgetAmountText = it },
+                        label = { Text("Budget amount") },
+                        placeholder = { Text("0.00") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        val parsed = budgetAmountText.toDoubleOrNull() ?: 0.0
+                        scope.launch {
+                            viewModel.updateBudgetPeriod(
+                                budgetPeriod.id,
+                                parsed,
+                                budgetPeriod.periodStart,
+                                budgetPeriod.periodType
+                            )
+                            editingBudget = null
+                            budgetAmountText = ""
+                        }
+                    },
+                    colors = ButtonDefaults.textButtonColors(
+                        contentColor = MaterialTheme.colorScheme.primary
+                    )
+                ) { Text("Save") }
+            },
+            dismissButton = {
+                Row {
+                    TextButton(
+                        onClick = {
+                            editingBudget = null
+                            budgetAmountText = ""
+                        }
+                    ) { Text("Cancel") }
+                    Spacer(modifier = Modifier.size(8.dp, 0.dp))
+                    TextButton(
+                        onClick = {
+                            scope.launch {
+                                viewModel.deleteBudgetPeriod(budgetPeriod)
+                                editingBudget = null
+                                budgetAmountText = ""
+                            }
+                        },
+                        colors = ButtonDefaults.textButtonColors(
+                            contentColor = MaterialTheme.colorScheme.error
+                        )
+                    ) { Text("Delete") }
+                }
             }
         )
     }
