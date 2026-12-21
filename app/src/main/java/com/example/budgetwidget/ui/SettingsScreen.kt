@@ -285,11 +285,7 @@ fun SettingsScreen(
         ) {
             GlassHeader(title = "Settings", subtitle = "Budgets, appearance and how long data stays")
 
-            CollapsibleSection("Currency") {
-                CurrencySection(currencyText = currencyText, onCurrencyChange = { currencyText = it })
-            }
-
-            CollapsibleSection("Budget") {
+            CollapsibleSection("Budget", initiallyExpanded = true) {
                 BudgetSection(
                     selectedMode = selectedMode,
                     onModeSelected = { selectedMode = it },
@@ -299,10 +295,8 @@ fun SettingsScreen(
                     stagedControl = stagedControl,
                     onControlSelected = { stagedControl = it }
                 )
-            }
-
-            if (stagedControl == "OVERRIDE") {
-                CollapsibleSection("Budget override amounts") {
+                if (stagedControl == "OVERRIDE") {
+                    Spacer(modifier = Modifier.height(12.dp))
                     OverrideAmountsSection(
                         currencySymbol = currencyText,
                         budgetAText = budgetAText,
@@ -313,9 +307,7 @@ fun SettingsScreen(
                         onBudgetCChange = { budgetCText = it }
                     )
                 }
-            }
-
-            CollapsibleSection("Quick-add presets") {
+                Spacer(modifier = Modifier.height(12.dp))
                 PresetsSection(
                     presetsText = presetsText,
                     onPresetsChange = { presetsText = it },
@@ -323,7 +315,16 @@ fun SettingsScreen(
                 )
             }
 
-            CollapsibleSection("No-budget days") {
+            CollapsibleSection("Currency & Appearance") {
+                CurrencySection(currencyText = currencyText, onCurrencyChange = { currencyText = it })
+                Spacer(modifier = Modifier.height(12.dp))
+                AppearanceSection(
+                    stagedTheme = stagedTheme,
+                    onThemeSelected = { stagedTheme = it }
+                )
+            }
+
+            CollapsibleSection("Days & Savings") {
                 NoBudgetDaysSection(
                     stagedNoBudgetDays = stagedNoBudgetDays,
                     onAddDateRange = { dates -> stagedNoBudgetDays = stagedNoBudgetDays + dates },
@@ -332,9 +333,7 @@ fun SettingsScreen(
                     showDatePicker = showDatePicker,
                     onShowDatePicker = { showDatePicker = it }
                 )
-            }
-
-            CollapsibleSection("Weekend") {
+                Spacer(modifier = Modifier.height(12.dp))
                 WeekendSection(
                     stagedWeekendDays = stagedWeekendDays,
                     onToggleDay = { day ->
@@ -347,39 +346,26 @@ fun SettingsScreen(
                     weekendNoBudget = stagedWeekendNoBudget,
                     onWeekendNoBudgetChange = { stagedWeekendNoBudget = it }
                 )
-            }
-
-            CollapsibleSection("Tracking reminder") {
-                ReminderSection(
-                    enabled = stagedReminderEnabled,
-                    onEnabledChange = onReminderChange
-                )
-            }
-
-            CollapsibleSection("Savings mode") {
+                Spacer(modifier = Modifier.height(12.dp))
                 SavingsSection(
                     mode = stagedSavingsMode,
                     onModeChange = { stagedSavingsMode = it },
                     amount = stagedSavingsAmount,
                     onAmountChange = { stagedSavingsAmount = it }
                 )
-            }
-
-            CollapsibleSection("Daylight saving time") {
+                Spacer(modifier = Modifier.height(12.dp))
                 DSTSection(
                     enabled = stagedUseDST,
                     onEnabledChange = { stagedUseDST = it }
                 )
             }
 
-            CollapsibleSection("Appearance") {
-                AppearanceSection(
-                    stagedTheme = stagedTheme,
-                    onThemeSelected = { stagedTheme = it }
+            CollapsibleSection("Data & Maintenance") {
+                ReminderSection(
+                    enabled = stagedReminderEnabled,
+                    onEnabledChange = onReminderChange
                 )
-            }
-
-            CollapsibleSection("Data retention") {
+                Spacer(modifier = Modifier.height(12.dp))
                 RetentionSection(
                     keepForever = keepForever,
                     onKeepForeverChange = {
@@ -400,9 +386,7 @@ fun SettingsScreen(
                     },
                     cutoffLabel = stagedCutoffLabel
                 )
-            }
-
-            CollapsibleSection("Delete data") {
+                Spacer(modifier = Modifier.height(12.dp))
                 DeleteDataSection(
                     onDeleteAll = {
                         scope.launch {
@@ -411,18 +395,12 @@ fun SettingsScreen(
                     },
                     onDeleteRange = { showDeleteRangePicker = true }
                 )
-            }
-
-            CollapsibleSection("Backup (CSV)") {
+                Spacer(modifier = Modifier.height(12.dp))
                 DataSection(
                     dataStatus = dataStatus,
                     onExport = { uri -> viewModel.exportCsvTo(uri) },
                     onImport = { uri -> viewModel.importCsvFrom(uri) }
                 )
-            }
-
-            CollapsibleSection("About") {
-                AboutSection()
             }
 
             GlassPrimaryButton(
@@ -1410,7 +1388,11 @@ private fun StringSegmentedRow(
                     count = options.size
                 )
             ) {
-                Text(option)
+                Text(
+                    text = option,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
             }
         }
     }
@@ -1441,7 +1423,7 @@ fun CollapsibleSection(
         ) {
             Text(
                 text = title,
-                style = MaterialTheme.typography.bodyMedium,
+                style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.weight(1f)
@@ -1453,7 +1435,7 @@ fun CollapsibleSection(
                 modifier = Modifier.rotate(if (expanded) 0f else 180f)
             )
         }
-        Spacer(modifier = Modifier.height(4.dp))
+        Spacer(modifier = Modifier.height(8.dp))
         AnimatedVisibility(
             visible = expanded,
             enter = expandVertically(animationSpec = tween(200)) + fadeIn(),

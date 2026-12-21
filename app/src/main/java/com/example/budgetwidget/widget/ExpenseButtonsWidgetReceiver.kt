@@ -5,8 +5,6 @@ import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
 import android.content.Context
 import android.content.Intent
-import android.os.Handler
-import android.os.Looper
 import android.util.Log
 import android.view.View
 import android.widget.RemoteViews
@@ -71,6 +69,8 @@ class ExpenseButtonsWidgetReceiver : AppWidgetProvider() {
                 val appContext = context.applicationContext
                 CoroutineScope(Dispatchers.IO).launch {
                     try {
+                        // Lock only for the quick DB insert, not the slow widget refresh.
+                        // This keeps button taps responsive even when widgets are refreshing.
                         widgetOpMutex.withLock {
                             getAppContainer(appContext).transactionDao.insert(
                                 TransactionEntity(
@@ -78,8 +78,9 @@ class ExpenseButtonsWidgetReceiver : AppWidgetProvider() {
                                     timestamp = System.currentTimeMillis()
                                 )
                             )
-                            refreshAllWidgets(appContext)
                         }
+                        // Refresh widgets outside the lock so other taps aren't blocked.
+                        refreshAllWidgets(appContext)
                     } catch (e: Exception) {
                         Log.e("ExpenseButtonsWidget", "Failed to insert preset transaction", e)
                     } finally {
