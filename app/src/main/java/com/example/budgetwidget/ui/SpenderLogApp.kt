@@ -16,6 +16,8 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -43,6 +45,7 @@ import androidx.compose.material.icons.filled.Widgets
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -77,6 +80,7 @@ import com.example.budgetwidget.data.decodeCsv
 import com.example.budgetwidget.data.encodeCsv
 import com.example.budgetwidget.ui.theme.AppBackground
 import com.example.budgetwidget.ui.theme.GlassDivider
+import com.example.budgetwidget.ui.theme.GlassHeader
 import com.example.budgetwidget.ui.theme.GlassPalette
 import com.example.budgetwidget.ui.theme.LocalGlassPalette
 import com.example.budgetwidget.util.dayEndMillis
@@ -486,6 +490,9 @@ fun SpenderLogApp() {
                             viewModel = appViewModel,
                             settings = settings
                         )
+                        6 -> AboutScreen(
+                            modifier = Modifier.fillMaxSize()
+                        )
                     }
                 }
             }
@@ -636,7 +643,8 @@ private fun GlassNavigationDrawer(
             NavDestination("Widgets", Icons.Filled.Widgets),
             NavDestination("Guide", Icons.Filled.Info),
             NavDestination("Profile", Icons.Filled.Person),
-            NavDestination("Settings", Icons.Filled.Settings)
+            NavDestination("Settings", Icons.Filled.Settings),
+            NavDestination("About", Icons.Filled.Info)
         )
     }
 
@@ -726,5 +734,86 @@ private fun GlassNavigationDrawer(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(start = 12.dp, top = 10.dp, end = 12.dp)
         )
+    }
+}
+
+@Composable
+fun AboutScreen(
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 24.dp)
+    ) {
+        GlassHeader(
+            title = "About",
+            subtitle = "SpenderLog · Version 2.0"
+        )
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        Text(
+            text = "About SpenderLog",
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Text(
+            text = "SpenderLog is a personal expense tracker that helps you log spending, track savings, " +
+                "and manage budgets — all stored locally on your phone.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurface
+        )
+        Spacer(modifier = Modifier.height(16.dp))
+
+        Text(
+            text = "License",
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Text(
+            text = "MIT License\n\n" +
+                "Permission is hereby granted, free of charge, to any person obtaining a copy " +
+                "of this software and associated documentation files (the \"Software\"), to deal " +
+                "in the Software without restriction, including without limitation the rights " +
+                "to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies " +
+                "of the Software, and to permit persons to whom the Software is furnished to do so, " +
+                "subject to the following conditions:\n\n" +
+                "The above copyright notice and this permission notice shall be included in all " +
+                "copies or substantial portions of the Software.\n\n" +
+                "THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR " +
+                "IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, " +
+                "FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Spacer(modifier = Modifier.height(16.dp))
+
+        Text(
+            text = "Terms & Conditions",
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Text(
+            text = "Your data stays on your device. SpenderLog does not collect, transmit, " +
+                "or share any personal information. You are responsible for backing up your data " +
+                "using the Export CSV feature. Use of this app is at your own risk.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Spacer(modifier = Modifier.height(16.dp))
+
+        Text(
+            text = "Support SpenderLog",
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        OutlinedButton(
+            onClick = { /* Donation link — replace with your link when ready */ },
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text(text = "Donate (link coming soon)")
+        }
     }
 }
