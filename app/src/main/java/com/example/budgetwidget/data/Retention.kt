@@ -45,16 +45,6 @@ object RetentionPolicy {
             ?.toEpochMilli()
     }
 
-    fun isExpired(
-        timestamp: Long,
-        months: Long,
-        nowMillis: Long,
-        zone: ZoneId = ZoneId.systemDefault()
-    ): Boolean {
-        val cutoff = cutoffMillis(months, nowMillis, zone) ?: return false
-        return timestamp < cutoff
-    }
-
     fun label(months: Long): String {
         if (months <= 0L) return "Keep everything"
         val safe = months.coerceAtMost(MAX_MONTHS)
@@ -76,15 +66,6 @@ object RetentionPolicy {
         val t = position.coerceIn(0f, 1f).toDouble()
         val months = exp(t * ln(MAX_MONTHS.toDouble())).roundToLong()
         return months.coerceIn(MIN_MONTHS, MAX_MONTHS)
-    }
-
-    suspend fun pruneExpired(
-        dao: TransactionDao,
-        months: Long,
-        nowMillis: Long = System.currentTimeMillis()
-    ): Int {
-        val cutoff = cutoffMillis(months, nowMillis) ?: return 0
-        return dao.deleteOlderThan(cutoff)
     }
 
     /** Prunes both expenditure and savings, returning the combined number of removed records. */

@@ -21,6 +21,9 @@ keystore.properties
 .DS_Store
 Thumbs.db
 
+# Local task tracking (gitignored, opencode only)
+.kilo/bugfix-task.md
+
 # Logs and temp files
 *.log
 *.hprof

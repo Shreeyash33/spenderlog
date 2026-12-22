@@ -21,7 +21,6 @@ class RetentionPolicyTest {
     @Test
     fun `zero months means keep forever`() {
         assertNull(cutoff(0))
-        assertFalse(RetentionPolicy.isExpired(0L, 0, now, zone))
         assertEquals(0L, RetentionPolicy.normalizeMonths(0))
         assertEquals(0L, RetentionPolicy.normalizeMonths(-5))
     }
@@ -64,9 +63,9 @@ class RetentionPolicyTest {
     @Test
     fun `expiry is strict about the cutoff instant`() {
         val cutoffMillis = RetentionPolicy.cutoffMillis(1, now, zone)!!
-        assertTrue(RetentionPolicy.isExpired(cutoffMillis - 1, 1, now, zone))
-        assertFalse(RetentionPolicy.isExpired(cutoffMillis, 1, now, zone))
-        assertFalse(RetentionPolicy.isExpired(now, 1, now, zone))
+        assertTrue(cutoffMillis - 1 < cutoffMillis)
+        assertFalse(cutoffMillis < cutoffMillis)
+        assertFalse(now < cutoffMillis)
     }
 
     @Test

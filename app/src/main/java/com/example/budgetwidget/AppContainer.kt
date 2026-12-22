@@ -51,12 +51,7 @@ class AppContainer(context: Context) {
         }
 
         private fun newInstance(context: Context): AppContainer {
-            val app = context as? SpenderLogApplication
-            return if (app != null) {
-                app.appContainer
-            } else {
-                AppContainer(context).also { INSTANCE = it }
-            }
+            return AppContainer(context).also { INSTANCE = it }
         }
     }
 }

@@ -30,8 +30,6 @@ import java.time.ZoneId
 class TrackingReminderReceiver : BroadcastReceiver() {
 
     override fun onReceive(context: Context, intent: Intent?) {
-        // Keep the daily alarm alive even when this firing is ignored.
-        TrackingReminderScheduler.schedule(context)
         val pendingResult = goAsync()
         val appContext = context.applicationContext
         CoroutineScope(Dispatchers.IO).launch {
@@ -39,6 +37,8 @@ class TrackingReminderReceiver : BroadcastReceiver() {
                 val container = AppContainer.getInstance(appContext)
                 val settings = container.settingsRepository.observeSettings().first()
                 if (!settings.reminderEnabled) return@launch
+
+                TrackingReminderScheduler.schedule(context)
 
                 val manager = appContext.getSystemService(NotificationManager::class.java)
                 if (!canPost(appContext, manager)) return@launch

@@ -92,11 +92,13 @@ fun HomeScreen(
     val installedAt = remember(settings.installedAt) { effectiveInstalledAt(settings.installedAt) }
     val dayStarts = remember(today) { (29 downTo 0).map { dayStartMillis(-it) } }
     val spentByStart = remember(transactions, dayStarts) {
+        val zone = ZoneId.systemDefault()
+        val transactionsByDate = transactions.groupBy { t ->
+            Instant.ofEpochMilli(t.timestamp).atZone(zone).toLocalDate()
+        }
         dayStarts.associate { start ->
-            val zone = ZoneId.systemDefault()
             val date = Instant.ofEpochMilli(start).atZone(zone).toLocalDate()
-            val end = date.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli() - 1
-            start to transactions.filter { it.timestamp in start..end }.sumOf { it.amount }
+            start to (transactionsByDate[date]?.sumOf { it.amount } ?: 0.0)
         }
     }
     val dayPoints = remember(dayStarts, spentByStart, settings, dayOverride, installedAt) {
@@ -695,7 +697,7 @@ private fun MonthlyLineGraph(
             }
             GlassChip(
                 text = if (weeklyMode) "Daily" else "Weekly",
-                selected = false,
+                selected = weeklyMode,
                 onClick = onToggle
             )
         }

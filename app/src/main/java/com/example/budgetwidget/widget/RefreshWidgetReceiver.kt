@@ -21,7 +21,8 @@ class RefreshWidgetReceiver : AppWidgetProvider() {
         val pendingResult = goAsync()
         CoroutineScope(Dispatchers.IO).launch {
             try {
-                refreshAllWidgets(context)
+                val data = gatherWidgetData(context)
+                refreshRefreshWidgets(context, appWidgetManager, data)
             } finally {
                 pendingResult.finish()
             }

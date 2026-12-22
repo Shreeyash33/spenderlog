@@ -30,11 +30,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.example.budgetwidget.data.SavingsEntity
+import com.example.budgetwidget.util.combineDateTime
+import com.example.budgetwidget.util.extractLocalTime
 import com.example.budgetwidget.util.formatDateTime
-import java.time.Instant
+import com.example.budgetwidget.util.formatTimeOnly
 import java.time.LocalTime
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -123,7 +123,7 @@ fun SavingsEntryDialog(
                     onClick = { showTimePicker = true },
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text("Time: ${timeFormatter.format(selectedTime)}")
+                    Text("Time: ${formatTimeOnly(selectedTime)}")
                 }
             }
         },
@@ -153,16 +153,4 @@ fun SavingsEntryDialog(
             }
         }
     )
-}
-
-private val timeFormatter: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm")
-
-private fun extractLocalTime(epochMillis: Long): LocalTime =
-    Instant.ofEpochMilli(epochMillis).atZone(ZoneId.systemDefault()).toLocalTime()
-
-private fun combineDateTime(dateMillis: Long?, time: LocalTime): Long? {
-    val date = dateMillis?.let {
-        Instant.ofEpochMilli(it).atZone(ZoneId.systemDefault()).toLocalDate()
-    } ?: return null
-    return date.atTime(time).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
 }

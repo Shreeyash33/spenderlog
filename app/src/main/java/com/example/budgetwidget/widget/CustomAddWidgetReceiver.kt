@@ -23,7 +23,8 @@ class CustomAddWidgetReceiver : AppWidgetProvider() {
         val pendingResult = goAsync()
         CoroutineScope(Dispatchers.IO).launch {
             try {
-                refreshAllWidgets(context)
+                val data = gatherWidgetData(context)
+                refreshCustomAddWidgets(context, appWidgetManager, data)
             } finally {
                 pendingResult.finish()
             }
@@ -41,7 +42,8 @@ class CustomAddWidgetReceiver : AppWidgetProvider() {
         val pendingResult = goAsync()
         CoroutineScope(Dispatchers.IO).launch {
             try {
-                refreshAllWidgets(context)
+                val data = gatherWidgetData(context)
+                refreshCustomAddWidgets(context, appWidgetManager, data)
             } finally {
                 pendingResult.finish()
             }

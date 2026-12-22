@@ -349,43 +349,39 @@ class SettingsRepository(private val context: Context) {
         }
     }
 
-    fun observeSettings(): Flow<Settings> {
-        val base = combine(currencySymbol, budgetMode, budgetLimit, presets, installedAt) { symbol, mode, limit, preset, installed ->
-            Settings(
-                currencySymbol = symbol,
-                budgetMode = mode,
-                budgetLimit = limit,
-                presets = preset,
-                installedAt = installed
-            )
-        }
-        val withNoBudget = combine(base, noBudgetDays) { s, v -> s.copy(noBudgetDays = v) }
-        val withWeekend = combine(withNoBudget, weekendDays) { s, v -> s.copy(weekendDays = v) }
-        val withWeekendFlag = combine(withWeekend, weekendNoBudget) { s, v -> s.copy(weekendNoBudget = v) }
-        val withTheme = combine(withWeekendFlag, themeMode) { s, v -> s.copy(themeMode = v) }
-        val withControl = combine(withTheme, budgetControl) { s, v -> s.copy(budgetControl = v) }
-        val withA = combine(withControl, budgetA) { s, v -> s.copy(budgetA = v) }
-        val withB = combine(withA, budgetB) { s, v -> s.copy(budgetB = v) }
-        val withC = combine(withB, budgetC) { s, v -> s.copy(budgetC = v) }
-        val withLight = combine(withC, widgetColorLight) { s, v -> s.copy(widgetColorLight = v) }
-        val withDark = combine(withLight, widgetColorDark) { s, v -> s.copy(widgetColorDark = v) }
-        val withButtonWidth = combine(withDark, widgetButtonWidthDp) { s, v ->
-            s.copy(widgetButtonWidthDp = v)
-        }
-        val withButtonHeight = combine(withButtonWidth, widgetButtonHeightDp) { s, v ->
-            s.copy(widgetButtonHeightDp = v)
-        }
-        val withProfileName = combine(withButtonHeight, profileName) { s, v -> s.copy(profileName = v) }
-        val withTrackingStart = combine(withProfileName, trackingStartMillis) { s, v ->
-            s.copy(trackingStartMillis = v)
-        }
-        val withRetention = combine(withTrackingStart, retentionMonths) { s, v ->
-            s.copy(retentionMonths = v)
-        }
-        val withReminder = combine(withRetention, reminderEnabled) { s, v -> s.copy(reminderEnabled = v) }
-        val withSavingsMode = combine(withReminder, savingsMode) { s, v -> s.copy(savingsMode = v) }
-        val withSavingsAmount = combine(withSavingsMode, savingsAmount) { s, v -> s.copy(savingsAmount = v) }
-        return combine(withSavingsAmount, useDST) { s, v -> s.copy(useDST = v) }
+    fun observeSettings(): Flow<Settings> = combine(
+        currencySymbol, budgetMode, budgetLimit, presets, installedAt,
+        noBudgetDays, weekendDays, weekendNoBudget, themeMode, budgetControl,
+        budgetA, budgetB, budgetC, widgetColorLight, widgetColorDark,
+        widgetButtonWidthDp, widgetButtonHeightDp, profileName, trackingStartMillis,
+        retentionMonths, reminderEnabled, savingsMode, savingsAmount, useDST
+    ) { values ->
+        Settings(
+            currencySymbol = values[0] as String,
+            budgetMode = values[1] as String,
+            budgetLimit = values[2] as Double,
+            presets = values[3] as String,
+            installedAt = values[4] as Long,
+            noBudgetDays = values[5] as String,
+            weekendDays = values[6] as String,
+            weekendNoBudget = values[7] as Boolean,
+            themeMode = values[8] as String,
+            budgetControl = values[9] as String,
+            budgetA = values[10] as Double,
+            budgetB = values[11] as Double,
+            budgetC = values[12] as Double,
+            widgetColorLight = values[13] as String,
+            widgetColorDark = values[14] as String,
+            widgetButtonWidthDp = values[15] as Int,
+            widgetButtonHeightDp = values[16] as Int,
+            profileName = values[17] as String,
+            trackingStartMillis = values[18] as Long,
+            retentionMonths = values[19] as Long,
+            reminderEnabled = values[20] as Boolean,
+            savingsMode = values[21] as String,
+            savingsAmount = values[22] as Double,
+            useDST = values[23] as Boolean
+        )
     }
 
     companion object {

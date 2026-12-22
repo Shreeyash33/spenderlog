@@ -66,18 +66,6 @@ fun monthDayCount(year: Int, month: Int): Int {
     return calendar.getActualMaximum(Calendar.DAY_OF_MONTH)
 }
 
-fun activeDaysInMonth(year: Int, month: Int, installedAt: Long): Int {
-    val zone = ZoneId.systemDefault()
-    val monthStart = LocalDate.of(year, month, 1)
-    val lastDayOfMonth = LocalDate.of(year, month, monthDayCount(year, month))
-    val installDate = Instant.ofEpochMilli(installedAt)
-        .atZone(zone)
-        .toLocalDate()
-    if (installDate.isAfter(lastDayOfMonth)) return 0
-    val firstActiveDay = if (installDate.isAfter(monthStart)) installDate else monthStart
-    return (ChronoUnit.DAYS.between(firstActiveDay, lastDayOfMonth) + 1).toInt().coerceAtLeast(0)
-}
-
 fun formatMoney(value: Double): String {
     return if (value == value.toLong().toDouble()) {
         value.toLong().toString()

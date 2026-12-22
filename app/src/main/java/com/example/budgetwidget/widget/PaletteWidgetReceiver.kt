@@ -22,7 +22,8 @@ class PaletteWidgetReceiver : AppWidgetProvider() {
         val pendingResult = goAsync()
         CoroutineScope(Dispatchers.IO).launch {
             try {
-                refreshAllWidgets(context)
+                val data = gatherWidgetData(context)
+                refreshPaletteWidgets(context, appWidgetManager, data)
             } finally {
                 pendingResult.finish()
             }
@@ -40,7 +41,8 @@ class PaletteWidgetReceiver : AppWidgetProvider() {
         val pendingResult = goAsync()
         CoroutineScope(Dispatchers.IO).launch {
             try {
-                refreshAllWidgets(context)
+                val data = gatherWidgetData(context)
+                refreshPaletteWidgets(context, appWidgetManager, data)
             } finally {
                 pendingResult.finish()
             }

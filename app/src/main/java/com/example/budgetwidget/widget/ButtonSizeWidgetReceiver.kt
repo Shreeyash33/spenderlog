@@ -22,7 +22,8 @@ class ButtonSizeWidgetReceiver : AppWidgetProvider() {
         val pendingResult = goAsync()
         CoroutineScope(Dispatchers.IO).launch {
             try {
-                refreshAllWidgets(context)
+                val data = gatherWidgetData(context)
+                refreshButtonSizeWidgets(context, appWidgetManager, data)
             } finally {
                 pendingResult.finish()
             }
@@ -39,7 +40,8 @@ class ButtonSizeWidgetReceiver : AppWidgetProvider() {
         val pendingResult = goAsync()
         CoroutineScope(Dispatchers.IO).launch {
             try {
-                refreshAllWidgets(context)
+                val data = gatherWidgetData(context)
+                refreshButtonSizeWidgets(context, appWidgetManager, data)
             } finally {
                 pendingResult.finish()
             }

@@ -362,22 +362,14 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
                     dataStatus = "Import failed: no valid rows found (${parsed.invalid} invalid)"
                     return@launch
                 }
-                val existing = HashSet<Pair<Long, Double>>()
-                container.transactionDao.getAll().forEach { existing.add(it.timestamp to it.amount) }
                 var imported = 0
-                var skipped = 0
                 val toInsert = mutableListOf<TransactionEntity>()
                 for ((timestamp, amount) in parsed.rows) {
-                    if (existing.contains(timestamp to amount)) {
-                        skipped++
-                    } else {
-                        existing.add(timestamp to amount)
-                        toInsert.add(TransactionEntity(amount = amount, timestamp = timestamp))
-                        imported++
-                    }
+                    toInsert.add(TransactionEntity(amount = amount, timestamp = timestamp))
+                    imported++
                 }
                 if (toInsert.isEmpty()) {
-                    dataStatus = "Imported $imported, skipped $skipped duplicate(s), ${parsed.invalid} invalid"
+                    dataStatus = "Imported $imported, ${parsed.invalid} invalid"
                     return@launch
                 }
                 container.transactionDao.insertAll(toInsert)
@@ -389,7 +381,7 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
                 )
                 refreshWidget()
                 val removedNote = if (removed > 0) ", removed $removed old" else ""
-                dataStatus = "Imported $imported, skipped $skipped duplicate(s), ${parsed.invalid} invalid$removedNote"
+                dataStatus = "Imported $imported, ${parsed.invalid} invalid$removedNote"
             } catch (e: Exception) {
                 dataStatus = "Import failed: ${e.message}"
             }

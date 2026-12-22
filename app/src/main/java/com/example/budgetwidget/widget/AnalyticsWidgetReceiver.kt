@@ -30,7 +30,8 @@ class AnalyticsWidgetReceiver : AppWidgetProvider() {
         val pendingResult = goAsync()
         CoroutineScope(Dispatchers.IO).launch {
             try {
-                refreshAllWidgets(context)
+                val data = gatherWidgetData(context)
+                refreshAnalyticsWidgets(context, appWidgetManager, data)
             } finally {
                 pendingResult.finish()
             }
@@ -48,7 +49,8 @@ class AnalyticsWidgetReceiver : AppWidgetProvider() {
         val pendingResult = goAsync()
         CoroutineScope(Dispatchers.IO).launch {
             try {
-                refreshAllWidgets(context)
+                val data = gatherWidgetData(context)
+                refreshAnalyticsWidgets(context, appWidgetManager, data)
             } finally {
                 pendingResult.finish()
             }
@@ -59,10 +61,11 @@ class AnalyticsWidgetReceiver : AppWidgetProvider() {
 internal suspend fun refreshAnalyticsWidgets(
     context: Context,
     manager: AppWidgetManager,
-    data: WidgetData
+    data: WidgetData,
+    spentToday: Double = data.spentToday
 ) {
     for (id in widgetIdsFor(context, manager, AnalyticsWidgetReceiver::class.java)) {
-        manager.updateAppWidget(id, buildAnalyticsWidget(context, manager, data, id))
+        manager.updateAppWidget(id, buildAnalyticsWidget(context, manager, data, spentToday, id))
     }
 }
 
@@ -70,6 +73,7 @@ private suspend fun buildAnalyticsWidget(
     context: Context,
     manager: AppWidgetManager,
     data: WidgetData,
+    spentToday: Double,
     appWidgetId: Int
 ): RemoteViews {
     val settings = data.settings
@@ -92,7 +96,7 @@ private suspend fun buildAnalyticsWidget(
             budget = settings.budgetLimit
         }
     }
-    val spent = getAppContainer(context).transactionDao.sumBetween(start, dayEndMillis(0, data.useDST))
+    val spent = if (mode == BudgetMode.DAILY) spentToday else getAppContainer(context).transactionDao.sumBetween(start, dayEndMillis(0, data.useDST))
     val savingsAmount = when (settings.savingsMode) {
         "DEDUCT" -> settings.savingsAmount.coerceAtLeast(0.0)
         else -> 0.0

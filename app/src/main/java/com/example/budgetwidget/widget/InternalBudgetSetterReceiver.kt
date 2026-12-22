@@ -52,58 +52,6 @@ class InternalBudgetSetterReceiver : AppWidgetProvider() {
         }
     }
 }
-
-/**
- * Internal widget provider for the Budget setter widget.
- *
- * Declared android:exported="false" so it cannot be triggered by other applications.
- * Only this app's own PendingIntents can deliver APPWIDGET_UPDATE to it.
- */
-class InternalBudgetSetterWidgetReceiver : AppWidgetProvider() {
-
-    override fun onUpdate(
-        context: Context,
-        appWidgetManager: AppWidgetManager,
-        appWidgetIds: IntArray
-    ) {
-        val pendingResult = goAsync()
-        CoroutineScope(Dispatchers.IO).launch {
-            try {
-                widgetOpMutex.withLock {
-                    refreshAllWidgets(context.applicationContext)
-                }
-            } finally {
-                pendingResult.finish()
-            }
-        }
-    }
-
-    override fun onAppWidgetOptionsChanged(
-        context: Context,
-        appWidgetManager: AppWidgetManager,
-        appWidgetId: Int,
-        newOptions: android.os.Bundle
-    ) {
-        appWidgetManager.updateAppWidgetOptions(appWidgetId, newOptions)
-        val pendingResult = goAsync()
-        CoroutineScope(Dispatchers.IO).launch {
-            try {
-                widgetOpMutex.withLock {
-                    refreshAllWidgets(context.applicationContext)
-                }
-            } finally {
-                pendingResult.finish()
-            }
-        }
-    }
-
-    override fun onReceive(context: Context, intent: Intent) {
-        val action = intent?.action
-        if (action != null && action != AppWidgetManager.ACTION_APPWIDGET_UPDATE) return
-        super.onReceive(context, intent)
-    }
-}
-
 /**
  * Provides the AppWidgetProvider interface for the Budget setter widget.
  * This receiver is exported because the AppWidgetManager needs to deliver
@@ -121,7 +69,8 @@ class BudgetSetterWidgetProvider : AppWidgetProvider() {
         CoroutineScope(Dispatchers.IO).launch {
             try {
                 widgetOpMutex.withLock {
-                    refreshAllWidgets(context.applicationContext)
+                    val data = gatherWidgetData(context)
+                    refreshBudgetSetterWidgets(context, appWidgetManager, data)
                 }
             } finally {
                 pendingResult.finish()
@@ -140,7 +89,8 @@ class BudgetSetterWidgetProvider : AppWidgetProvider() {
         CoroutineScope(Dispatchers.IO).launch {
             try {
                 widgetOpMutex.withLock {
-                    refreshAllWidgets(context.applicationContext)
+                    val data = gatherWidgetData(context)
+                    refreshBudgetSetterWidgets(context, appWidgetManager, data)
                 }
             } finally {
                 pendingResult.finish()

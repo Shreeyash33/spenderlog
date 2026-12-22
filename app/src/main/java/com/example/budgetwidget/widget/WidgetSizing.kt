@@ -107,12 +107,6 @@ internal fun widgetSizeDp(
 }
 
 /** Kept for receivers that only need one axis; now reports the effective (min+max) dp size. */
-internal fun widgetWidthDp(manager: AppWidgetManager, appWidgetId: Int): Int =
-    effectiveWidgetSizeDp(manager.getAppWidgetOptions(appWidgetId)).first
-
-internal fun widgetHeightDp(manager: AppWidgetManager, appWidgetId: Int): Int =
-    effectiveWidgetSizeDp(manager.getAppWidgetOptions(appWidgetId)).second
-
 internal fun widgetSizePx(
     context: Context,
     manager: AppWidgetManager,

@@ -32,11 +32,6 @@ internal suspend fun refreshAllWidgets(context: Context) {
     refreshButtonSizeWidgets(context, manager, data)
 }
 
-internal fun widgetMinWidthDp(manager: AppWidgetManager, appWidgetId: Int): Int {
-    val options = manager.getAppWidgetOptions(appWidgetId)
-    return options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0)
-}
-
 internal fun widgetIdsFor(
     context: Context,
     manager: AppWidgetManager,
