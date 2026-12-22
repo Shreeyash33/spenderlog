@@ -36,7 +36,7 @@ class DailyRefreshReceiver : BroadcastReceiver() {
                     container.savingsDao,
                     months
                 )
-                generatePeriodSavings(container, appContext)
+                generatePeriodSavings(container)
                 refreshAllWidgets(appContext)
             } finally {
                 pendingResult.finish()
@@ -48,7 +48,7 @@ class DailyRefreshReceiver : BroadcastReceiver() {
      * If yesterday was the end of a budget period, auto-generate a savings record
      * equal to budget minus expenses for that period. Only creates one if none exists yet.
      */
-    private suspend fun generatePeriodSavings(container: AppContainer, context: Context) {
+    private suspend fun generatePeriodSavings(container: AppContainer) {
         val zone = ZoneId.systemDefault()
         val now = Instant.now().atZone(zone).toLocalDate()
         val yesterday = now.minusDays(1)
@@ -75,8 +75,17 @@ class DailyRefreshReceiver : BroadcastReceiver() {
         val startMillis = periodStart.atStartOfDay(zone).toInstant().toEpochMilli()
         val endMillis = periodEnd.atStartOfDay(zone).plusDays(1).toInstant().toEpochMilli() - 1
 
-        // Get budget for this period (custom override or default limit)
+        // Ensure a budget period record exists for this period
         val existingBudget = container.budgetPeriodDao.getByPeriod(startMillis, mode.name)
+        if (existingBudget == null) {
+            container.budgetPeriodDao.insert(
+                BudgetPeriodEntity(
+                    amount = settings.budgetLimit,
+                    periodStart = startMillis,
+                    periodType = mode.name
+                )
+            )
+        }
         val budget = existingBudget?.amount ?: settings.budgetLimit
 
         // Get expenses for this period

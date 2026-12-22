@@ -19,6 +19,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -109,6 +111,7 @@ fun HomeScreen(
     val monthBuckets = remember(dayPoints) { bucketWeeks(dayPoints) }
     var monthlyWeekly by rememberSaveable { mutableStateOf(false) }
     var showAddExpense by rememberSaveable { mutableStateOf(false) }
+    var showAddSavings by rememberSaveable { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
 
     val todayPoint = dayPoints.lastOrNull()
@@ -137,11 +140,53 @@ fun HomeScreen(
                     subtitle = subtitle,
                     modifier = Modifier.weight(1f)
                 )
-                GlassChip(
-                    text = "+ Add expense",
-                    selected = true,
-                    onClick = { showAddExpense = true }
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Button(
+                        onClick = { showAddExpense = true },
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.error,
+                            contentColor = Color.White
+                        ),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.Center
+                        ) {
+                            Text(
+                                text = "- Add",
+                                style = MaterialTheme.typography.bodyMedium.copy(
+                                    fontWeight = FontWeight.Bold
+                                ),
+                                color = Color.White
+                            )
+                        }
+                    }
+                    Button(
+                        onClick = { showAddSavings = true },
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.primary,
+                            contentColor = Color.White
+                        ),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.Center
+                        ) {
+                            Text(
+                                text = "+ Add",
+                                style = MaterialTheme.typography.bodyMedium.copy(
+                                    fontWeight = FontWeight.Bold
+                                ),
+                                color = Color.White
+                            )
+                        }
+                    }
+                }
             }
         }
         if (transactions.isEmpty()) {
@@ -193,6 +238,19 @@ fun HomeScreen(
             },
             currencySymbol = settings.currencySymbol,
             title = "Add Expense"
+        )
+    }
+    if (showAddSavings) {
+        AddMissedTransactionDialog(
+            onDismiss = { showAddSavings = false },
+            onSave = { amount, timestamp ->
+                scope.launch {
+                    viewModel.addSavings(amount, timestamp)
+                    showAddSavings = false
+                }
+            },
+            currencySymbol = settings.currencySymbol,
+            title = "Add Savings"
         )
     }
 }

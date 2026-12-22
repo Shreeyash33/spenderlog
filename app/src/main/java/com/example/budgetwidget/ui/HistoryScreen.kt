@@ -61,7 +61,6 @@ import com.example.budgetwidget.ui.theme.GlassCard
 import com.example.budgetwidget.ui.theme.GlassDivider
 import com.example.budgetwidget.ui.theme.GlassHeader
 import com.example.budgetwidget.ui.theme.GlassPanel
-import com.example.budgetwidget.util.formatDateTime
 import com.example.budgetwidget.util.formatMoney
 import com.example.budgetwidget.util.formatTime
 import kotlinx.coroutines.launch
@@ -71,13 +70,15 @@ import java.time.LocalDate
 import java.time.YearMonth
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import java.time.temporal.TemporalAdjusters
 import java.util.Locale
 
 private data class DayEntry(
     val date: LocalDate,
     val transactions: List<TransactionEntity>,
     val total: Double,
-    val budgetPeriod: BudgetPeriodEntity? = null
+    val budgetPeriod: BudgetPeriodEntity? = null,
+    val savingsPeriod: SavingsEntity? = null
 )
 
 private data class MonthEntry(
@@ -154,18 +155,49 @@ fun HistoryScreen(
     budgetPeriods: List<BudgetPeriodEntity>
 ) {
     val zone = ZoneId.systemDefault()
-    val monthEntries: List<MonthEntry> = remember(transactions, budgetPeriods) {
+    val monthEntries: List<MonthEntry> = remember(transactions, savings, budgetPeriods) {
         transactions
             .groupBy { Instant.ofEpochMilli(it.timestamp).atZone(zone).toLocalDate() }
             .map { (date, dayTransactions) ->
+                // Find the budget period for this day
+                val bp = budgetPeriods.firstOrNull { b ->
+                    val bpDate = Instant.ofEpochMilli(b.periodStart).atZone(zone).toLocalDate()
+                    val bpEnd = when (b.periodType) {
+                        "DAILY" -> bpDate
+                        "WEEKLY" -> bpDate.with(TemporalAdjusters.nextOrSame(java.time.DayOfWeek.SUNDAY))
+                        "MONTHLY" -> bpDate.withDayOfMonth(bpDate.lengthOfMonth())
+                        else -> bpDate
+                    }
+                    bpDate == date || (bpDate.isBefore(date) && bpEnd.isAfter(date)) || bpEnd == date
+                }
+                // Find savings for this day's period
+                val periodStartMillis = bp?.periodStart ?: 0L
+                val periodEndMillis = when (bp?.periodType) {
+                    "DAILY" -> Instant.ofEpochMilli(periodStartMillis).atZone(zone).toLocalDate()
+                        .plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli() - 1
+                    "WEEKLY" -> Instant.ofEpochMilli(periodStartMillis).atZone(zone).toLocalDate()
+                        .with(TemporalAdjusters.nextOrSame(java.time.DayOfWeek.SUNDAY))
+                        .plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli() - 1
+                    "MONTHLY" -> Instant.ofEpochMilli(periodStartMillis).atZone(zone).toLocalDate()
+                        .withDayOfMonth(
+                            Instant.ofEpochMilli(periodStartMillis).atZone(zone).toLocalDate()
+                                .lengthOfMonth()
+                        ).plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli() - 1
+                    else -> 0L
+                }
+                val periodSavings = if (periodStartMillis > 0 && periodEndMillis > 0) {
+                    savings.firstOrNull { s ->
+                        s.timestamp >= periodStartMillis && s.timestamp <= periodEndMillis
+                    }
+                } else {
+                    null
+                }
                 DayEntry(
                     date = date,
                     transactions = dayTransactions.sortedByDescending { it.timestamp },
                     total = dayTransactions.sumOf { it.amount },
-                    budgetPeriod = budgetPeriods.firstOrNull { bp ->
-                        bp.periodType == "DAILY" &&
-                            Instant.ofEpochMilli(bp.periodStart).atZone(zone).toLocalDate() == date
-                    }
+                    budgetPeriod = bp,
+                    savingsPeriod = periodSavings
                 )
             }
             .sortedByDescending { it.date }
@@ -186,9 +218,6 @@ fun HistoryScreen(
     var selectedDayIso by rememberSaveable { mutableStateOf<String?>(null) }
     var editingTransaction by remember { mutableStateOf<TransactionEntity?>(null) }
     var deletingTransaction by remember { mutableStateOf<TransactionEntity?>(null) }
-    var editingSaving by remember { mutableStateOf<SavingsEntity?>(null) }
-    var deletingSaving by remember { mutableStateOf<SavingsEntity?>(null) }
-    var addingSaving by remember { mutableStateOf(false) }
     var editingBudget by remember { mutableStateOf<BudgetPeriodEntity?>(null) }
     var budgetAmountText by remember { mutableStateOf("") }
     var pendingHistoryDelete by remember { mutableStateOf<HistoryDeleteTarget?>(null) }
@@ -205,20 +234,19 @@ fun HistoryScreen(
         }
         val (start, end) = target.inclusiveRangeMillis(zone)
         pendingDeleteCount = viewModel.countDataInRange(start, end)
-        pendingDeleteTotal = transactions.filter { it.timestamp in start..end }.sumOf { it.amount } +
-            savings.filter { it.timestamp in start..end }.sumOf { it.amount }
+        pendingDeleteTotal = transactions.filter { it.timestamp in start..end }.sumOf { it.amount }
     }
 
-    val allTimeTotal = remember(transactions, savings) {
-        transactions.sumOf { it.amount } + savings.sumOf { it.amount }
+    val allTimeTotal = remember(transactions) {
+        transactions.sumOf { it.amount }
     }
-    val recordCount = transactions.size + savings.size
+    val recordCount = transactions.size
     val subtitle = when {
-        recordCount == 0 -> "Every spend and saving you log lands here"
+        recordCount == 0 -> "Every spend you log lands here"
         else -> "$recordCount entries · ${settings.currencySymbol} ${formatMoney(allTimeTotal)} in total"
     }
 
-    if (monthEntries.isEmpty() && savings.isEmpty()) {
+    if (monthEntries.isEmpty()) {
         Box(
             modifier = modifier.fillMaxSize(),
             contentAlignment = Alignment.Center
@@ -244,14 +272,10 @@ fun HistoryScreen(
                 )
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
-                    text = "Add a spend from a widget, or save money here. Both show up in this tab.",
+                    text = "Add a spend from a widget or from Home. Both show up in this tab.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                Spacer(modifier = Modifier.height(16.dp))
-                Button(onClick = { addingSaving = true }) {
-                    Text("Add savings")
-                }
             }
         }
     } else {
@@ -262,15 +286,6 @@ fun HistoryScreen(
         ) {
             item {
                 GlassHeader(title = "History", subtitle = subtitle)
-            }
-            item(key = "savings") {
-                SavingsCard(
-                    settings = settings,
-                    savings = savings.sortedByDescending { it.timestamp },
-                    onAdd = { addingSaving = true },
-                    onEdit = { editingSaving = it },
-                    onDelete = { deletingSaving = it }
-                )
             }
             monthEntries.forEach { month ->
                 val monthKey = month.yearMonth.toString()
@@ -527,6 +542,27 @@ fun HistoryScreen(
                         }
                     }
                     Spacer(modifier = Modifier.height(6.dp))
+                    if (dayEntry.savingsPeriod != null) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "Saved this period:",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Spacer(modifier = Modifier.size(8.dp, 0.dp))
+                            Text(
+                                text = "${settings.currencySymbol} ${formatMoney(dayEntry.savingsPeriod.amount)}",
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontWeight = FontWeight.SemiBold
+                                ),
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(4.dp))
+                    }
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.End
@@ -703,8 +739,6 @@ fun HistoryScreen(
                             selectedDayIso = null
                             editingTransaction = null
                             deletingTransaction = null
-                            editingSaving = null
-                            deletingSaving = null
                         }
                     },
                     colors = ButtonDefaults.textButtonColors(
@@ -718,146 +752,6 @@ fun HistoryScreen(
         )
     }
 
-    if (addingSaving) {
-        SavingsEntryDialog(
-            saving = null,
-            onDismiss = { addingSaving = false },
-            onSave = { _, amount, timestamp ->
-                scope.launch {
-                    viewModel.addSavings(amount, timestamp)
-                    addingSaving = false
-                }
-            }
-        )
-    }
-
-    editingSaving?.let { saving ->
-        SavingsEntryDialog(
-            saving = saving,
-            onDismiss = { editingSaving = null },
-            onSave = { id, amount, timestamp ->
-                scope.launch {
-                    viewModel.updateSavings(id, amount, timestamp)
-                    editingSaving = null
-                }
-            },
-            onDelete = {
-                scope.launch {
-                    viewModel.deleteSavings(saving)
-                    editingSaving = null
-                }
-            }
-        )
-    }
-
-    deletingSaving?.let { saving ->
-        AlertDialog(
-            onDismissRequest = { deletingSaving = null },
-            shape = RoundedCornerShape(24.dp),
-            containerColor = MaterialTheme.colorScheme.surface,
-            title = { Text("Delete savings") },
-            text = {
-                Text(
-                    "Delete ${settings.currencySymbol}${formatMoney(saving.amount)} saved at " +
-                        "${formatDateTime(saving.timestamp)}?"
-                )
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        scope.launch {
-                            viewModel.deleteSavings(saving)
-                            deletingSaving = null
-                        }
-                    },
-                    colors = ButtonDefaults.textButtonColors(
-                        contentColor = MaterialTheme.colorScheme.error
-                    )
-                ) { Text("Delete") }
-            },
-            dismissButton = {
-                TextButton(onClick = { deletingSaving = null }) { Text("Back") }
-            }
-        )
-    }
 }
 
-@Composable
-private fun SavingsCard(
-    settings: Settings,
-    savings: List<SavingsEntity>,
-    onAdd: () -> Unit,
-    onEdit: (SavingsEntity) -> Unit,
-    onDelete: (SavingsEntity) -> Unit
-) {
-    GlassCard {
-        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = "Savings",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                Text(
-                    text = if (savings.size == 1) "1 saving" else "${savings.size} savings",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-            Text(
-                text = "${settings.currencySymbol} ${formatMoney(savings.sumOf { it.amount })}",
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.primary
-            )
-        }
-        Spacer(modifier = Modifier.height(10.dp))
-        if (savings.isEmpty()) {
-            Text(
-                text = "No savings recorded yet. Add an amount to start tracking money you set aside.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        } else {
-            Column(modifier = Modifier.heightIn(max = 260.dp).verticalScroll(rememberScrollState())) {
-                savings.forEachIndexed { index, saving ->
-                    if (index > 0) GlassDivider()
-                    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Column(modifier = Modifier.weight(1f).padding(vertical = 6.dp)) {
-                            Text(
-                                text = "${settings.currencySymbol} ${formatMoney(saving.amount)}",
-                                style = MaterialTheme.typography.bodyLarge,
-                                fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                            Text(
-                                text = formatDateTime(saving.timestamp),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                        IconButton(onClick = { onEdit(saving) }, modifier = Modifier.size(38.dp)) {
-                            Icon(
-                                imageVector = Icons.Outlined.Edit,
-                                contentDescription = "Edit savings",
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(19.dp)
-                            )
-                        }
-                        IconButton(onClick = { onDelete(saving) }, modifier = Modifier.size(38.dp)) {
-                            Icon(
-                                imageVector = Icons.Outlined.DeleteOutline,
-                                contentDescription = "Delete savings",
-                                tint = MaterialTheme.colorScheme.error,
-                                modifier = Modifier.size(19.dp)
-                            )
-                        }
-                    }
-                }
-            }
-        }
-        Spacer(modifier = Modifier.height(10.dp))
-        Button(onClick = onAdd, modifier = Modifier.fillMaxWidth()) {
-            Text("Add savings")
-        }
-    }
-}
+
