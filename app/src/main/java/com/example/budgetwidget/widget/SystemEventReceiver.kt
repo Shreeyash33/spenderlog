@@ -15,8 +15,6 @@ class SystemEventReceiver : BroadcastReceiver() {
         ) {
             return
         }
-        DailyRefreshScheduler.schedule(context)
-        TrackingReminderScheduler.schedule(context)
         val pendingResult = goAsync()
         val appContext = context.applicationContext
         CoroutineScope(Dispatchers.IO).launch {

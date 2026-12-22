@@ -350,7 +350,7 @@ private fun DimensionField(
     OutlinedTextField(
         value = text,
         onValueChange = { input ->
-            val digits = input.filter { it.isDigit() }.take(3)
+            val digits = input.filter { it.isDigit() }
             val coerced = digits.toIntOrNull()?.coerceIn(min, max)
             text = coerced?.toString() ?: digits
             coerced?.let(onChange)
