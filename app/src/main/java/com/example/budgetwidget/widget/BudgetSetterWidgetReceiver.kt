@@ -72,7 +72,7 @@ internal fun refreshBudgetSetterWidgets(
     manager: AppWidgetManager,
     data: WidgetData
 ) {
-    for (id in widgetIdsFor(context, manager, BudgetSetterWidgetReceiver::class.java)) {
+    for (id in widgetIdsFor(context, manager, BudgetSetterWidgetProvider::class.java)) {
         manager.updateAppWidget(id, buildBudgetSetterWidget(context, manager, data, id))
     }
 }
@@ -124,7 +124,7 @@ private fun budgetSetPendingIntent(
     value: Double,
     requestCode: Int
 ): PendingIntent {
-    val intent = Intent(context, BudgetSetterWidgetReceiver::class.java).apply {
+    val intent = Intent(context, InternalBudgetSetterReceiver::class.java).apply {
         action = ACTION_BUDGET_SET
         putExtra(EXTRA_VALUE, value)
     }

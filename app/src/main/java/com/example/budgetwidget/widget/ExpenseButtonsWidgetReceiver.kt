@@ -73,7 +73,7 @@ internal fun refreshExpenseButtonsWidgets(
     manager: AppWidgetManager,
     data: WidgetData
 ) {
-    for (id in widgetIdsFor(context, manager, ExpenseButtonsWidgetReceiver::class.java)) {
+    for (id in widgetIdsFor(context, manager, ExpenseButtonsWidgetProvider::class.java)) {
         manager.updateAppWidget(id, buildExpenseButtonsWidget(context, manager, data, id))
     }
 }
