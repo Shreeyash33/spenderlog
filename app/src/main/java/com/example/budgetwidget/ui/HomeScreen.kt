@@ -141,42 +141,34 @@ fun HomeScreen(
                     subtitle = subtitle,
                     modifier = Modifier.weight(1f)
                 )
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                GlassHeader(
+                    title = "Overview",
+                    subtitle = subtitle,
+                    modifier = Modifier.weight(1f)
+                )
+                Box(
+                    modifier = Modifier.clickable { showAddExpense = true },
+                    contentAlignment = Alignment.Center
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .width(70.dp)
-                            .height(32.dp)
-                            .background(Color(0xFFE53935))
-                            .clickable { showAddExpense = true },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = "- Add",
-                            style = MaterialTheme.typography.bodySmall.copy(
-                                fontWeight = FontWeight.Bold
-                            ),
-                            color = Color.White
-                        )
-                    }
-                    Box(
-                        modifier = Modifier
-                            .width(70.dp)
-                            .height(32.dp)
-                            .background(Color(0xFF43A047))
-                            .clickable { showAddSavings = true },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = "+ Add",
-                            style = MaterialTheme.typography.bodySmall.copy(
-                                fontWeight = FontWeight.Bold
-                            ),
-                            color = Color.White
-                        )
-                    }
+                    Text(
+                        text = "- Add",
+                        style = MaterialTheme.typography.labelMedium.copy(
+                            fontWeight = FontWeight.Bold
+                        ),
+                        color = Color(0xFFE53935)
+                    )
+                }
+                Box(
+                    modifier = Modifier.clickable { showAddSavings = true },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "+ Add",
+                        style = MaterialTheme.typography.labelMedium.copy(
+                            fontWeight = FontWeight.Bold
+                        ),
+                        color = Color(0xFF43A047)
+                    )
                 }
             }
         }
