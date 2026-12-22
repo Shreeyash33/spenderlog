@@ -3,6 +3,7 @@ package com.example.budgetwidget.ui
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -144,33 +145,33 @@ fun HomeScreen(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Button(
-                        onClick = { showAddExpense = true },
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = Color(0xFFE53935),
-                            contentColor = Color.White
-                        ),
-                        modifier = Modifier.width(70.dp)
+                    Box(
+                        modifier = Modifier
+                            .width(70.dp)
+                            .height(32.dp)
+                            .background(Color(0xFFE53935))
+                            .clickable { showAddExpense = true },
+                        contentAlignment = Alignment.Center
                     ) {
                         Text(
                             text = "- Add",
-                            style = MaterialTheme.typography.bodyMedium.copy(
+                            style = MaterialTheme.typography.bodySmall.copy(
                                 fontWeight = FontWeight.Bold
                             ),
                             color = Color.White
                         )
                     }
-                    Button(
-                        onClick = { showAddSavings = true },
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = Color(0xFF43A047),
-                            contentColor = Color.White
-                        ),
-                        modifier = Modifier.width(70.dp)
+                    Box(
+                        modifier = Modifier
+                            .width(70.dp)
+                            .height(32.dp)
+                            .background(Color(0xFF43A047))
+                            .clickable { showAddSavings = true },
+                        contentAlignment = Alignment.Center
                     ) {
                         Text(
                             text = "+ Add",
-                            style = MaterialTheme.typography.bodyMedium.copy(
+                            style = MaterialTheme.typography.bodySmall.copy(
                                 fontWeight = FontWeight.Bold
                             ),
                             color = Color.White
