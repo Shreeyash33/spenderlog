@@ -21,6 +21,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -50,7 +51,7 @@ fun GuideScreen(
     }
     var budgetText by remember { mutableStateOf("") }
     var presetsText by remember { mutableStateOf("") }
-    var budgetButtonsText by remember { mutableStateOf("") }
+    var budgetButtonsText by remember { mutableState("")
     var applied by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
 
@@ -84,15 +85,16 @@ fun GuideScreen(
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
             .padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         GlassHeader(
             title = "Guide",
             subtitle = "A short tour of SpenderLog"
         )
 
+        // ---- Getting started ----
         GlassCard {
-            SectionHeader("What this app is for")
+            SectionHeader("Getting started")
             Spacer(modifier = Modifier.height(6.dp))
             Text(
                 text = "SpenderLog helps you write down what you spend and see how much of your budget is left.",
@@ -101,115 +103,120 @@ fun GuideScreen(
             )
             Spacer(modifier = Modifier.height(6.dp))
             HelperText(
-                text = "Home shows today's spending and simple charts. History keeps everything you have logged, so you can see where your money went."
+                text = "Home shows today's spending and charts. History keeps everything you have logged."
             )
         }
 
-        GlassCard {
-            SectionHeader("First steps")
-            Spacer(modifier = Modifier.height(6.dp))
-            GuideStep(
-                number = "1",
-                text = "Open the menu from the top right and choose Settings. Pick a currency, choose how often your budget repeats, enter the amount, then press Save changes."
-            )
-            GuideStep(
-                number = "2",
-                text = "Add a spend with the Add expense button on Home, or tap a SpenderLog widget on your phone's home screen."
-            )
-            GuideStep(
-                number = "3",
-                text = "Open History to check what you logged. Come back to Home whenever you want to see the charts."
-            )
-        }
+        GuideStepCard(
+            title = "Step 1: Set up your budget",
+            body = "Open the menu (☰) → Settings. Pick a currency, choose how often your budget repeats (daily, weekly, monthly), enter the amount, then tap Apply.",
+            number = "1"
+        )
 
+        GuideStepCard(
+            title = "Step 2: Log your first spend",
+            body = "Tap '− Add' on Home, enter an amount, and save. Or tap a SpenderLog widget on your home screen to log instantly without opening the app.",
+            number = "2"
+        )
+
+        GuideStepCard(
+            title = "Step 3: Review in History",
+            body = "Open History to see everything you've logged, grouped by day and month. Swipe a day or month to delete it.",
+            number = "3"
+        )
+
+        // ---- Budget modes ----
         GlassCard {
-            SectionHeader("Daily, weekly or monthly")
+            SectionHeader("Budget modes")
             Spacer(modifier = Modifier.height(6.dp))
             Text(
-                text = "The mode you choose in Settings decides how your budget is shared across days. A weekly amount is divided into a daily allowance, and a monthly amount is divided across the days of that month.",
+                text = "Choose how your budget repeats. The amount you enter is for the whole period.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurface
             )
+            Spacer(modifier = Modifier.height(8.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                GuideModes.forEach { mode ->
+                    GlassChip(
+                        text = mode.name,
+                        selected = selectedMode == mode,
+                        onClick = {
+                            selectedMode = mode
+                            applied = false
+                        }
+                    )
+                }
+            }
             Spacer(modifier = Modifier.height(6.dp))
-            HelperText(
-                text = "The Budget Setter widget uses the same mode. With WEEKLY or MONTHLY, its A, B and C buttons set the allowance for that whole period, not just one day."
+            Text(
+                text = when (selectedMode) {
+                    BudgetMode.DAILY -> "Your budget resets every day. Good if you want a fresh allowance each day."
+                    BudgetMode.WEEKLY -> "Your budget resets every Monday. Good if you spend more on weekends."
+                    BudgetMode.MONTHLY -> "Your budget resets on the 1st of every month. Good for salary-based budgeting."
+                },
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
 
+        // ---- Widgets ----
         GlassCard {
             SectionHeader("Widgets")
             Spacer(modifier = Modifier.height(6.dp))
             HelperText(
-                text = "To add one, long-press an empty spot on your phone's home screen, choose Widgets, then choose SpenderLog."
+                text = "Long-press an empty spot on your home screen → Widgets → SpenderLog → pick a widget."
             )
-            Spacer(modifier = Modifier.height(14.dp))
+            Spacer(modifier = Modifier.height(10.dp))
             WidgetHelp(
-                title = "Refresh",
-                body = "Tap this if a widget looks out of date. It re-reads your latest spending and budget."
+                title = "Custom add",
+                body = "Tap to open a small screen where you type any amount and save it as a spend. Fastest way to log from the home screen."
             )
             GlassDivider(modifier = Modifier.padding(vertical = 10.dp))
             WidgetHelp(
                 title = "Expense buttons",
-                body = "One-tap amounts for spends you make often. The amounts come from Settings → Quick-add presets. The buttons stay inactive until you set those amounts."
+                body = "One-tap amounts for spends you make often. Comes from Settings → Quick-add presets. Inactive until you set those amounts."
             )
             GlassDivider(modifier = Modifier.padding(vertical = 10.dp))
             WidgetHelp(
                 title = "Budget setter",
-                body = "Three buttons, A, B and C. They work only when Settings → Budget control is set to OVERRIDE and the three amounts are filled in there. Tapping one uses that amount for your chosen budget period."
+                body = "Three buttons (A, B, C). Works only when Budget control is OVERRIDE. Tapping one uses that amount for your whole budget period."
             )
             GlassDivider(modifier = Modifier.padding(vertical = 10.dp))
             WidgetHelp(
                 title = "Analytics",
-                body = "Shows your budget, what you have spent and what is left for today, this week or this month, depending on the mode you picked."
+                body = "Shows budget, spent, and remaining for today / this week / this month."
             )
             GlassDivider(modifier = Modifier.padding(vertical = 10.dp))
             WidgetHelp(
-                title = "Custom add",
-                body = "Opens a small screen where you can type any amount and save it as a spend."
+                title = "Refresh",
+                body = "Tap if a widget looks out of date. It re-reads your latest spending and budget."
             )
             GlassDivider(modifier = Modifier.padding(vertical = 10.dp))
             WidgetHelp(
-                title = "Widget colour",
-                body = "Opens the colour picker. You can choose one colour for light mode and another for dark mode. A small 1×1 version is available too. Reset puts the default colours back."
-            )
-            GlassDivider(modifier = Modifier.padding(vertical = 10.dp))
-            WidgetHelp(
-                title = "Button size",
-                body = "Opens the button-size editor. Drag the corner of the preview or type a width × height in dp to control the Expense buttons and Budget setter chips. Save is explicit, so dragging never changes anything until you tap Save. You can also change it from the Widgets tab."
+                title = "Widget colour / Button size",
+                body = "Customize how widgets look. Button size changes the chip size on Expense buttons and Budget setter widgets."
             )
         }
 
-        GlassCard {
-            SectionHeader("Tracking reminder")
-            Spacer(modifier = Modifier.height(6.dp))
-            Text(
-                text = "Turn this on in Settings if you want a nudge when you forget to log spending.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurface
-            )
-            Spacer(modifier = Modifier.height(6.dp))
-            HelperText(
-                text = "It fires at 11 PM on the last day of your budget period, and only when " +
-                    "your budget was above zero and nothing was logged. The message asks whether " +
-                    "you forgot to track, or meant to set the budget to zero. A zero budget never " +
-                    "triggers it. Android notification permission is needed."
-            )
-        }
-
+        // ---- Data & privacy ----
         GlassCard {
             SectionHeader("Your data")
             Spacer(modifier = Modifier.height(6.dp))
             Text(
-                text = "Your spending stays on this phone. By default nothing is deleted.",
+                text = "Everything stays on this phone. Nothing is sent anywhere.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurface
             )
             Spacer(modifier = Modifier.height(6.dp))
             HelperText(
-                text = "In Settings you can choose a time window instead. Old transactions are only removed after you confirm, and the message tells you how many will go."
+                text = "Use Export CSV in Settings to back up your transactions. Old data is only removed if you set a retention window and confirm it."
             )
         }
 
+        // ---- Quick setup ----
         GlassCard {
             SectionHeader("Quick setup")
             Spacer(modifier = Modifier.height(6.dp))
@@ -271,7 +278,7 @@ fun GuideScreen(
             if (hasInput && !valuesValid) {
                 Spacer(modifier = Modifier.height(8.dp))
                 Text(
-                    text = "Check the numbers. Use plain amounts separated by commas, with up to three budget buttons.",
+                    text = "Use plain amounts separated by commas. Up to 10 presets, up to 3 budget buttons.",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.error
                 )
@@ -293,61 +300,44 @@ fun GuideScreen(
                 height = 50.dp
             )
         }
-
-        GlassCard {
-            SectionHeader("Widget layout examples")
-            Spacer(modifier = Modifier.height(6.dp))
-            Text(
-                text = "SpenderLog widgets work on any home screen grid. Here are a few arrangements that fit common launcher grids.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurface
-            )
-            Spacer(modifier = Modifier.height(6.dp))
-            WidgetLayoutExample(
-                title = "4×6 grid (compact phone)",
-                body = "Top row: Custom add (1×1) | Refresh (1×1) | Analytics (2×1)\n" +
-                    "Second row: Expense buttons (4×2)\n" +
-                    "Third row: Budget setter (4×1) | Widget colour (1×1)"
-            )
-            WidgetLayoutExample(
-                title = "5×8 grid (large phone)",
-                body = "Top row: App icon (1×1) | Refresh (1×1) | Analytics (2×1)\n" +
-                    "Second row: Expense buttons (5×2)\n" +
-                    "Third row: Budget setter (4×1) | Widget colour (1×1)\n" +
-                    "Fourth row: Custom add (1×1) | Button size editor (1×1)"
-            )
-            WidgetLayoutExample(
-                title = "Tablet / wide grid",
-                body = "Top row: Custom add (1×1) | Refresh (1×1) | Analytics (4×2)\n" +
-                    "Second row: Expense buttons (6×3) taking half the screen width\n" +
-                    "Third row: Budget setter (4×1) | Widget colour (1×1) | Button size (1×1)"
-            )
-            HelperText(
-                text = "To add a widget: long-press an empty spot on your home screen → Widgets → SpenderLog. " +
-                    "Resize by dragging the widget's edges. Not all launchers support resizing."
-            )
-        }
-
-        Spacer(modifier = Modifier.height(8.dp))
     }
 }
 
 @Composable
-private fun GuideStep(number: String, text: String) {
-    Row(modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
-        Text(
-            text = number,
-            style = MaterialTheme.typography.titleSmall,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.padding(end = 10.dp)
-        )
-        Text(
-            text = text,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.weight(1f)
-        )
+private fun GuideStepCard(
+    title: String,
+    body: String,
+    number: String
+) {
+    GlassCard {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = number,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.padding(end = 12.dp)
+                )
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = body,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        }
     }
 }
 
@@ -385,24 +375,4 @@ private fun GuideField(
             .fillMaxWidth()
             .padding(top = 10.dp)
     )
-}
-
-@Composable
-private fun WidgetLayoutExample(title: String, body: String) {
-    Column(modifier = Modifier.fillMaxWidth()) {
-        Text(
-            text = title,
-            style = MaterialTheme.typography.bodyMedium,
-            fontWeight = FontWeight.SemiBold,
-            color = MaterialTheme.colorScheme.onSurface
-        )
-        Spacer(modifier = Modifier.height(2.dp))
-        Text(
-            text = body,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        Spacer(modifier = Modifier.height(8.dp))
-        GlassDivider(modifier = Modifier.padding(vertical = 6.dp))
-    }
 }
