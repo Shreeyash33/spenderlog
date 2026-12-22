@@ -395,7 +395,7 @@ private fun IntField(label: String, value: Int, modifier: Modifier, onChange: (I
     OutlinedTextField(
         value = text,
         onValueChange = { input ->
-            text = input.filter { it.isDigit() }.take(3)
+            text = input.filter { it.isDigit() }
             text.toIntOrNull()?.let { onChange(it.coerceIn(0, 255)) }
         },
         label = { Text(label, fontSize = 12.sp) },

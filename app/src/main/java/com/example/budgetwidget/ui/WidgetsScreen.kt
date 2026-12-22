@@ -75,7 +75,7 @@ import kotlin.math.roundToInt
  *
  * Shows preview cards for every launcher widget SpenderLog provides, grouped by category so users
  * can quickly find what they need. Each card includes a live preview that mirrors the real
- * RemoteViews layout, plus a short description of what the widget does.
+ * RemoteViews layout at its default size, plus a short description of what the widget does.
  *
  * To add a widget to the home screen: long-press an empty spot → Widgets → SpenderLog → pick a widget.
  */
@@ -85,11 +85,10 @@ fun WidgetsScreen(
     settings: Settings,
     transactions: List<TransactionEntity>
 ) {
-    val context = LocalContext.current
     val grid = rememberLauncherGrid()
     val colors = rememberPreviewColors(settings)
 
-    // Target cell footprints mirror each appwidget-provider.
+    // Target cell footprints mirror each appwidget-provider's declared targetCellWidth/targetCellHeight.
     val iconFallback = 40 to 40
     val refreshSize = previewSize(grid, 1, 1, iconFallback)
     val expenseSize = previewSize(grid, 4, 4, EXPENSE_BUTTONS_FALLBACK_DP)
@@ -138,15 +137,16 @@ fun WidgetsScreen(
         ) {
             WidgetEntry(
                 title = "Custom add",
-                sizeLabel = "1×1",
-                explanation = "Opens a small screen where you can type any amount and save it as a spend.",
+                sizeLabel = "1×1 · resizable",
+                explanation = "Opens a small screen where you can type any amount and save it as a spend. " +
+                    "Default size shows an icon; drag the edges to reveal the add button with text.",
                 preview = {
                     CenteredPreview(customAddSize) { CustomAddPreview(settings, customAddSize, colors) }
                 }
             )
             WidgetEntry(
                 title = "Refresh",
-                sizeLabel = "1×1",
+                sizeLabel = "1×1 · resizable",
                 explanation = "Tap this if a widget looks out of date. It re-reads your latest spending and budget.",
                 preview = {
                     CenteredPreview(refreshSize) { IconTilePreview(R.drawable.widget_refresh_icon, 24, colors) }
@@ -231,47 +231,6 @@ fun WidgetsScreen(
                 preview = {
                     CenteredPreview(buttonSizeSize) {
                         IconTilePreview(R.drawable.widget_resize_icon, 26, colors)
-                    }
-                }
-            )
-        }
-
-        Spacer(modifier = Modifier.height(16.dp))
-
-        // Alternative widget designs section
-        WidgetCategory(
-            title = "Alternative designs",
-            subtitle = "Alternative widget designs to choose from"
-        ) {
-            WidgetEntry(
-                title = "Compact Analytics",
-                sizeLabel = "1×1 · minimal",
-                explanation = "A smaller Analytics widget that shows just your remaining budget " +
-                    "for today. Ideal for tight home screen spaces.",
-                preview = {
-                    CenteredPreview(previewSize(grid, 1, 1, iconFallback)) {
-                        CompactAnalyticsPreview(settings, transactions, colors)
-                    }
-                }
-            )
-            WidgetEntry(
-                title = "Daily Spend",
-                sizeLabel = "1×1 · today only",
-                explanation = "Shows only today's spending with a progress bar against your daily budget.",
-                preview = {
-                    CenteredPreview(previewSize(grid, 1, 1, iconFallback)) {
-                        DailySpendPreview(settings, transactions, colors)
-                    }
-                }
-            )
-            WidgetEntry(
-                title = "Savings Tracker",
-                sizeLabel = "1×2 · savings progress",
-                explanation = "Shows your total savings with a progress indicator. Great for " +
-                    "keeping savings goals visible on the home screen.",
-                preview = {
-                    CenteredPreview(previewSize(grid, 1, 2, iconFallback)) {
-                        SavingsTrackerPreview(settings, transactions, colors)
                     }
                 }
             )
@@ -742,110 +701,6 @@ private fun CustomAddPreview(settings: Settings, size: PreviewSize, colors: Prev
                         .size(24.dp)
                 )
             }
-        }
-    }
-}
-
-/** Same layout thresholds as CustomAddWidgetReceiver. */
-@Composable
-private fun CompactAnalyticsPreview(settings: Settings, transactions: List<TransactionEntity>, colors: PreviewColors) {
-    val mode = BudgetMode.fromString(settings.budgetMode)
-    val dayStart = dayStartMillis(0)
-    val zone = androidx.compose.ui.platform.LocalContext.current.resources.configuration
-    val now = java.time.Instant.now().atZone(java.time.ZoneId.systemDefault()).toLocalDate()
-    val dayEnd = now.plusDays(1).atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli() - 1
-    val budget = dayBudget(settings, dayStart, null, settings.installedAt)
-    val spent = transactions.filter { it.timestamp in dayStart..dayEnd }.sumOf { it.amount }
-    val left = budget - spent
-
-    WidgetGlassPane(colors) {
-        Column(
-            modifier = Modifier.fillMaxSize().padding(10.dp),
-            verticalArrangement = Arrangement.Center
-        ) {
-            Text(
-                text = "Left today",
-                fontSize = 10.sp,
-                fontWeight = FontWeight.Bold,
-                color = colors.muted,
-                maxLines = 1
-            )
-            Spacer(modifier = Modifier.height(2.dp))
-            Text(
-                text = "${settings.currencySymbol} ${formatMoney(left)}",
-                fontSize = 14.sp,
-                fontWeight = FontWeight.Bold,
-                color = if (left < 0) colors.over else colors.onSurface,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
-    }
-}
-
-/** Same layout thresholds as CustomAddWidgetReceiver. */
-@Composable
-private fun DailySpendPreview(settings: Settings, transactions: List<TransactionEntity>, colors: PreviewColors) {
-    val dayStart = dayStartMillis(0)
-    val zone = java.time.ZoneId.systemDefault()
-    val now = java.time.Instant.now().atZone(zone).toLocalDate()
-    val dayEnd = now.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli() - 1
-    val spent = transactions.filter { it.timestamp in dayStart..dayEnd }.sumOf { it.amount }
-
-    WidgetGlassPane(colors) {
-        Column(
-            modifier = Modifier.fillMaxSize().padding(10.dp),
-            verticalArrangement = Arrangement.Center
-        ) {
-            Text(
-                text = "Spent today",
-                fontSize = 10.sp,
-                fontWeight = FontWeight.Bold,
-                color = colors.muted,
-                maxLines = 1
-            )
-            Spacer(modifier = Modifier.height(2.dp))
-            Text(
-                text = "${settings.currencySymbol} ${formatMoney(spent)}",
-                fontSize = 14.sp,
-                fontWeight = FontWeight.Bold,
-                color = colors.onSurface,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
-    }
-}
-
-/** Same layout thresholds as CustomAddWidgetReceiver. */
-@Composable
-private fun SavingsTrackerPreview(settings: Settings, transactions: List<TransactionEntity>, colors: PreviewColors) {
-    val zone = java.time.ZoneId.systemDefault()
-    val now = java.time.Instant.now().atZone(zone).toLocalDate()
-    val startOfDay = now.atStartOfDay(zone).toInstant().toEpochMilli()
-    val todaySavings = transactions.filter { it.timestamp in startOfDay..dayEndMillis(0, settings.useDST) }.sumOf { it.amount }
-
-    WidgetGlassPane(colors) {
-        Column(
-            modifier = Modifier.fillMaxSize().padding(10.dp),
-            verticalArrangement = Arrangement.Center
-        ) {
-            Text(
-                text = "Saved today",
-                fontSize = 10.sp,
-                fontWeight = FontWeight.Bold,
-                color = colors.muted,
-                maxLines = 1
-            )
-            Spacer(modifier = Modifier.height(2.dp))
-            Text(
-                text = "${settings.currencySymbol} ${formatMoney(todaySavings)}",
-                fontSize = 14.sp,
-                fontWeight = FontWeight.Bold,
-                color = colors.onSurface,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
-            )
         }
     }
 }
