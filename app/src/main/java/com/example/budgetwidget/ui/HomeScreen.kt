@@ -141,11 +141,6 @@ fun HomeScreen(
                     subtitle = subtitle,
                     modifier = Modifier.weight(1f)
                 )
-                GlassHeader(
-                    title = "Overview",
-                    subtitle = subtitle,
-                    modifier = Modifier.weight(1f)
-                )
                 Box(
                     modifier = Modifier.clickable { showAddExpense = true },
                     contentAlignment = Alignment.Center

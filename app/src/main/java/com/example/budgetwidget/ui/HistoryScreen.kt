@@ -464,8 +464,18 @@ fun HistoryScreen(
                                 }
                                 IconButton(
                                     onClick = {
-                                        editingBudget = dayEntry.budgetPeriod
-                                        budgetAmountText = dayEntry.budgetPeriod?.amount?.toString() ?: ""
+                                        val editZone = ZoneId.systemDefault()
+                                        val dayStart = dayEntry.date.atStartOfDay(editZone).toInstant().toEpochMilli()
+                                        val existing = budgetPeriods.firstOrNull { bp ->
+                                            bp.periodType == "DAILY" &&
+                                                Instant.ofEpochMilli(bp.periodStart).atZone(editZone).toLocalDate() == dayEntry.date
+                                        }
+                                        editingBudget = existing ?: BudgetPeriodEntity(
+                                            amount = 0.0,
+                                            periodStart = dayStart,
+                                            periodType = "DAILY"
+                                        )
+                                        budgetAmountText = existing?.amount?.toString() ?: ""
                                     },
                                     modifier = Modifier.size(38.dp)
                                 ) {
