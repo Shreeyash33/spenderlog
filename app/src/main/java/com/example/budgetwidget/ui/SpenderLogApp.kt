@@ -130,9 +130,15 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
     }
 
     suspend fun updateBudgetPeriod(id: Long, amount: Double, periodStart: Long, periodType: String) {
-        container.budgetPeriodDao.update(
-            BudgetPeriodEntity(id = id, amount = amount, periodStart = periodStart, periodType = periodType)
-        )
+        if (id == 0L) {
+            container.budgetPeriodDao.insert(
+                BudgetPeriodEntity(amount = amount, periodStart = periodStart, periodType = periodType)
+            )
+        } else {
+            container.budgetPeriodDao.update(
+                BudgetPeriodEntity(id = id, amount = amount, periodStart = periodStart, periodType = periodType)
+            )
+        }
         refreshWidget()
     }
 
