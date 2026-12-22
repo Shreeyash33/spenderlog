@@ -51,7 +51,7 @@ fun GuideScreen(
     }
     var budgetText by remember { mutableStateOf("") }
     var presetsText by remember { mutableStateOf("") }
-    var budgetButtonsText by remember { mutableState("")
+    var budgetButtonsText by remember { mutableStateOf("") }
     var applied by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
 
@@ -92,7 +92,6 @@ fun GuideScreen(
             subtitle = "A short tour of SpenderLog"
         )
 
-        // ---- Getting started ----
         GlassCard {
             SectionHeader("Getting started")
             Spacer(modifier = Modifier.height(6.dp))
@@ -109,13 +108,13 @@ fun GuideScreen(
 
         GuideStepCard(
             title = "Step 1: Set up your budget",
-            body = "Open the menu (☰) → Settings. Pick a currency, choose how often your budget repeats (daily, weekly, monthly), enter the amount, then tap Apply.",
+            body = "Open the menu (\u2630) \u2192 Settings. Pick a currency, choose how often your budget repeats (daily, weekly, monthly), enter the amount, then tap Apply.",
             number = "1"
         )
 
         GuideStepCard(
             title = "Step 2: Log your first spend",
-            body = "Tap '− Add' on Home, enter an amount, and save. Or tap a SpenderLog widget on your home screen to log instantly without opening the app.",
+            body = "Tap '\u2212 Add' on Home, enter an amount, and save. Or tap a SpenderLog widget on your home screen to log instantly without opening the app.",
             number = "2"
         )
 
@@ -125,7 +124,6 @@ fun GuideScreen(
             number = "3"
         )
 
-        // ---- Budget modes ----
         GlassCard {
             SectionHeader("Budget modes")
             Spacer(modifier = Modifier.height(6.dp))
@@ -162,12 +160,11 @@ fun GuideScreen(
             )
         }
 
-        // ---- Widgets ----
         GlassCard {
             SectionHeader("Widgets")
             Spacer(modifier = Modifier.height(6.dp))
             HelperText(
-                text = "Long-press an empty spot on your home screen → Widgets → SpenderLog → pick a widget."
+                text = "Long-press an empty spot on your home screen \u2192 Widgets \u2192 SpenderLog \u2192 pick a widget."
             )
             Spacer(modifier = Modifier.height(10.dp))
             WidgetHelp(
@@ -177,7 +174,7 @@ fun GuideScreen(
             GlassDivider(modifier = Modifier.padding(vertical = 10.dp))
             WidgetHelp(
                 title = "Expense buttons",
-                body = "One-tap amounts for spends you make often. Comes from Settings → Quick-add presets. Inactive until you set those amounts."
+                body = "One-tap amounts for spends you make often. Comes from Settings \u2192 Quick-add presets. Inactive until you set those amounts."
             )
             GlassDivider(modifier = Modifier.padding(vertical = 10.dp))
             WidgetHelp(
@@ -187,26 +184,44 @@ fun GuideScreen(
             GlassDivider(modifier = Modifier.padding(vertical = 10.dp))
             WidgetHelp(
                 title = "Analytics",
-                body = "Shows budget, spent, and remaining for today / this week / this month."
+                body = "Shows your budget, spent, and remaining for today / this week / this month."
             )
             GlassDivider(modifier = Modifier.padding(vertical = 10.dp))
             WidgetHelp(
-                title = "Refresh",
-                body = "Tap if a widget looks out of date. It re-reads your latest spending and budget."
+                title = "Custom add",
+                body = "Opens a small screen where you type any amount and save it as a spend."
             )
             GlassDivider(modifier = Modifier.padding(vertical = 10.dp))
             WidgetHelp(
-                title = "Widget colour / Button size",
-                body = "Customize how widgets look. Button size changes the chip size on Expense buttons and Budget setter widgets."
+                title = "Widget colour",
+                body = "Opens the colour picker. Choose one colour for light mode and another for dark mode. Reset puts the default colours back."
+            )
+            GlassDivider(modifier = Modifier.padding(vertical = 10.dp))
+            WidgetHelp(
+                title = "Button size",
+                body = "Opens the button-size editor. Drag the corner or type width \u00d7 height in dp to control the Expense buttons and Budget setter chips. Save is explicit, so dragging never changes anything until you tap Save."
             )
         }
 
-        // ---- Data & privacy ----
+        GlassCard {
+            SectionHeader("Tracking reminder")
+            Spacer(modifier = Modifier.height(6.dp))
+            Text(
+                text = "Turn this on in Settings if you want a nudge when you forget to log spending.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Spacer(modifier = Modifier.height(6.dp))
+            HelperText(
+                text = "It fires at 11 PM on the last day of your budget period, and only when your budget was above zero and nothing was logged. The message asks whether you forgot to track, or meant to set the budget to zero. A zero budget never triggers it. Android notification permission is needed."
+            )
+        }
+
         GlassCard {
             SectionHeader("Your data")
             Spacer(modifier = Modifier.height(6.dp))
             Text(
-                text = "Everything stays on this phone. Nothing is sent anywhere.",
+                text = "Your spending stays on this phone. By default nothing is deleted.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurface
             )
@@ -216,14 +231,12 @@ fun GuideScreen(
             )
         }
 
-        // ---- Quick setup ----
         GlassCard {
             SectionHeader("Quick setup")
             Spacer(modifier = Modifier.height(6.dp))
             HelperText(
                 text = "Set the basics here. Leave a field empty to keep what you already have."
             )
-
             Spacer(modifier = Modifier.height(12.dp))
             Text(
                 text = "Budget mode",
@@ -243,7 +256,6 @@ fun GuideScreen(
                     )
                 }
             }
-
             GuideField(
                 value = budgetText,
                 onValueChange = {

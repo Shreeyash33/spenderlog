@@ -54,7 +54,7 @@ class TrackingReminderReceiver : BroadcastReceiver() {
 
                 val override = container.settingsRepository.dayBudgetOverride.first()
                 val budget = periodBudget(settings, override, now)
-                val logged = container.transactionDao.getBetween(periodStart, dayEndMillis(0)).size
+                val logged = container.transactionDao.getBetween(periodStart, dayEndMillis(0, settings.useDST)).size
                 if (!shouldRemind(isPeriodEnd = true, budget = budget, loggedCount = logged)) return@launch
 
                 createChannel(manager)

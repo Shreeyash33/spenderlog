@@ -10,6 +10,7 @@ import com.example.budgetwidget.data.SavingsEntity
 import com.example.budgetwidget.util.dayEndMillis
 import com.example.budgetwidget.util.dayStartMillis
 import com.example.budgetwidget.util.isBudgetPeriodEnd
+import com.example.budgetwidget.util.periodBudget
 import com.example.budgetwidget.util.periodStartMillis
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -75,18 +76,21 @@ class DailyRefreshReceiver : BroadcastReceiver() {
         val startMillis = periodStart.atStartOfDay(zone).toInstant().toEpochMilli()
         val endMillis = periodEnd.atStartOfDay(zone).plusDays(1).toInstant().toEpochMilli() - 1
 
-        // Ensure a budget period record exists for this period
+        // Get the effective budget for this period, honouring daily overrides and no-budget days.
+        val override = container.settingsRepository.dayBudgetOverride.first()
+        val budget = com.example.budgetwidget.util.periodBudget(settings, override, startMillis)
+
+        // Store budget period record if not already present
         val existingBudget = container.budgetPeriodDao.getByPeriod(startMillis, mode.name)
         if (existingBudget == null) {
             container.budgetPeriodDao.insert(
                 BudgetPeriodEntity(
-                    amount = settings.budgetLimit,
+                    amount = budget,
                     periodStart = startMillis,
                     periodType = mode.name
                 )
             )
         }
-        val budget = existingBudget?.amount ?: settings.budgetLimit
 
         // Get expenses for this period
         val expenses = container.transactionDao.sumBetween(startMillis, endMillis)

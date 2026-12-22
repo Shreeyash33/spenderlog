@@ -58,37 +58,11 @@ class ExpenseButtonsWidgetReceiver : AppWidgetProvider() {
     }
 
     override fun onReceive(context: Context, intent: Intent) {
-        if (intent.action == ACTION_PRESET_ADD) {
-            val amount = intent.getDoubleExtra(EXTRA_AMOUNT, -1.0)
-                .takeIf { it > 0.0 }
-                ?: intent.getStringExtra(EXTRA_AMOUNT)?.toDoubleOrNull()?.takeIf { it > 0.0 }
-                ?: intent.getFloatExtra(EXTRA_AMOUNT, -1f).takeIf { it > 0.0 }?.toDouble()
-                ?: -1.0
-            if (amount > 0.0) {
-                val pendingResult = goAsync()
-                val appContext = context.applicationContext
-                CoroutineScope(Dispatchers.IO).launch {
-                    try {
-                        // Lock only for the quick DB insert, not the slow widget refresh.
-                        // This keeps button taps responsive even when widgets are refreshing.
-                        widgetOpMutex.withLock {
-                            getAppContainer(appContext).transactionDao.insert(
-                                TransactionEntity(
-                                    amount = amount,
-                                    timestamp = System.currentTimeMillis()
-                                )
-                            )
-                        }
-                        // Refresh widgets outside the lock so other taps aren't blocked.
-                        refreshAllWidgets(appContext)
-                    } catch (e: Exception) {
-                        Log.e("ExpenseButtonsWidget", "Failed to insert preset transaction", e)
-                    } finally {
-                        pendingResult.finish()
-                    }
-                }
-                return
-            }
+        val action = intent?.action
+        if (action != null && action != AppWidgetManager.ACTION_APPWIDGET_UPDATE) {
+            // Custom actions (ACTION_PRESET_ADD) are handled by InternalTransactionReceiver,
+            // which is not exported and cannot be triggered by other apps.
+            return
         }
         super.onReceive(context, intent)
     }
@@ -166,7 +140,7 @@ private fun presetAddPendingIntent(
     amount: Double,
     requestCode: Int
 ): PendingIntent {
-    val intent = Intent(context, ExpenseButtonsWidgetReceiver::class.java).apply {
+    val intent = Intent(context, InternalTransactionReceiver::class.java).apply {
         action = ACTION_PRESET_ADD
         putExtra(EXTRA_AMOUNT, amount)
     }

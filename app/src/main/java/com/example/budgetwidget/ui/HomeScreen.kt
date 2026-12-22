@@ -88,7 +88,7 @@ fun HomeScreen(
     transactions: List<TransactionEntity>
 ) {
     val dayOverride by viewModel.observeDayOverride().collectAsStateWithLifecycle(initialValue = null)
-    val today = remember { LocalDate.now() }
+    val today = LocalDate.now()
     val installedAt = remember(settings.installedAt) { effectiveInstalledAt(settings.installedAt) }
     val dayStarts = remember(today) { (29 downTo 0).map { dayStartMillis(-it) } }
     val spentByStart = remember(transactions, dayStarts) {

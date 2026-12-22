@@ -60,7 +60,7 @@
         </receiver>
 
         <receiver
-            android:name=".widget.BudgetSetterWidgetReceiver"
+            android:name=".widget.BudgetSetterWidgetProvider"
             android:exported="true"
             android:label="Budget Setter">
             <intent-filter>
@@ -72,7 +72,7 @@
         </receiver>
 
         <receiver
-            android:name=".widget.ExpenseButtonsWidgetReceiver"
+            android:name=".widget.ExpenseButtonsWidgetProvider"
             android:exported="true"
             android:label="Expense Buttons">
             <intent-filter>
@@ -82,6 +82,14 @@
                 android:name="android.appwidget.provider"
                 android:resource="@xml/expense_buttons_widget_info" />
         </receiver>
+
+        <receiver
+            android:name=".widget.InternalBudgetSetterReceiver"
+            android:exported="false" />
+
+        <receiver
+            android:name=".widget.InternalTransactionReceiver"
+            android:exported="false" />
 
         <receiver
             android:name=".widget.AnalyticsWidgetReceiver"

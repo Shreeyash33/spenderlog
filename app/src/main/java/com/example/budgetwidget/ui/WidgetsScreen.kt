@@ -600,7 +600,7 @@ private fun AnalyticsPreview(
             budget = settings.budgetLimit
         }
     }
-    val end = dayEndMillis(0)
+    val end = dayEndMillis(0, settings.useDST)
     val spent = transactions.filter { it.timestamp in start..end }.sumOf { it.amount }
     val left = budget - spent
 
@@ -823,7 +823,7 @@ private fun SavingsTrackerPreview(settings: Settings, transactions: List<Transac
     val zone = java.time.ZoneId.systemDefault()
     val now = java.time.Instant.now().atZone(zone).toLocalDate()
     val startOfDay = now.atStartOfDay(zone).toInstant().toEpochMilli()
-    val todaySavings = transactions.filter { it.timestamp in startOfDay..dayEndMillis(0) }.sumOf { it.amount }
+    val todaySavings = transactions.filter { it.timestamp in startOfDay..dayEndMillis(0, settings.useDST) }.sumOf { it.amount }
 
     WidgetGlassPane(colors) {
         Column(

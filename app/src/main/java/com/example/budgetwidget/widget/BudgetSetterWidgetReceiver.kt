@@ -57,30 +57,11 @@ class BudgetSetterWidgetReceiver : AppWidgetProvider() {
     }
 
     override fun onReceive(context: Context, intent: Intent) {
-        if (intent.action == ACTION_BUDGET_SET) {
-            val value = intent.getDoubleExtra(EXTRA_VALUE, -1.0).takeIf { it >= 0.0 }
-                ?: intent.getStringExtra(EXTRA_VALUE)?.toDoubleOrNull()?.takeIf { it >= 0.0 }
-                ?: intent.getFloatExtra(EXTRA_VALUE, -1f).takeIf { it >= 0.0 }?.toDouble()
-            if (value != null) {
-                val pendingResult = goAsync()
-                val appContext = context.applicationContext
-                CoroutineScope(Dispatchers.IO).launch {
-                    try {
-                        widgetOpMutex.withLock {
-                            val container = getAppContainer(appContext)
-                            if (container.settingsRepository.budgetControl.first() == "OVERRIDE") {
-                                container.settingsRepository.setDayBudgetOverride(value)
-                                refreshAllWidgets(appContext)
-                            }
-                        }
-                    } catch (e: Exception) {
-                        android.util.Log.e("BudgetSetterWidget", "Failed to set budget override", e)
-                    } finally {
-                        pendingResult.finish()
-                    }
-                }
-                return
-            }
+        val action = intent?.action
+        if (action != null && action != AppWidgetManager.ACTION_APPWIDGET_UPDATE) {
+            // Internal/custom actions are handled by InternalBudgetSetterReceiver,
+            // which is not exported and cannot be triggered by other apps.
+            return
         }
         super.onReceive(context, intent)
     }
