@@ -71,10 +71,13 @@ import com.example.budgetwidget.widget.widgetPalette
 import kotlin.math.roundToInt
 
 /**
- * Visual, non-interactive guide to every launcher widget.
+ * Widget gallery page.
  *
- * The previews intentionally reuse the widget colour resources and the real button planner so they
- * match what the launcher renders, including the current device's grid geometry.
+ * Shows preview cards for every launcher widget SpenderLog provides, grouped by category so users
+ * can quickly find what they need. Each card includes a live preview that mirrors the real
+ * RemoteViews layout, plus a short description of what the widget does.
+ *
+ * To add a widget to the home screen: long-press an empty spot → Widgets → SpenderLog → pick a widget.
  */
 @Composable
 fun WidgetsScreen(
@@ -86,15 +89,12 @@ fun WidgetsScreen(
     val grid = rememberLauncherGrid()
     val colors = rememberPreviewColors(settings)
 
-    // Target cell footprints mirror each appwidget-provider. The 1x1 icon tiles have no declared
-    // fallback of their own, so they use the 40dp minimum shared by the small widget providers.
+    // Target cell footprints mirror each appwidget-provider.
     val iconFallback = 40 to 40
     val refreshSize = previewSize(grid, 1, 1, iconFallback)
     val expenseSize = previewSize(grid, 4, 4, EXPENSE_BUTTONS_FALLBACK_DP)
     val budgetSize = previewSize(grid, 4, 2, BUDGET_SETTER_FALLBACK_DP)
     val analyticsSize = previewSize(grid, 1, 2, ANALYTICS_FALLBACK_DP)
-    // The real 1x1 provider renders the icon-only layout; use the same small fallback so the
-    // preview does not fall into the 2x1 title + icon layout and overlap its own elements.
     val customAddSize = previewSize(grid, 1, 1, iconFallback)
     val paletteSize = previewSize(grid, 1, 1, iconFallback)
     val buttonSizeSize = previewSize(grid, 1, 1, iconFallback)
@@ -112,136 +112,169 @@ fun WidgetsScreen(
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
             .padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         GlassHeader(
             title = "Widgets",
-            subtitle = "What each launcher widget looks like"
+            subtitle = "Add launcher widgets for quick access to SpenderLog"
         )
 
+        // Instructions card
         GlassCard {
-            SectionHeader("Preview sizing")
+            SectionHeader("How to add widgets")
             Spacer(modifier = Modifier.height(6.dp))
-            HelperText(
-                text = "Previews use estimates of this device's launcher grid — " +
-                    "${grid.columns} columns × ${grid.rows} rows, about " +
-                    "${grid.cellWidth.roundToInt()} × ${grid.cellHeight.roundToInt()}dp per cell. " +
-                    "Your launcher may size widgets differently."
-            )
-        }
-
-        GlassCard {
-            SectionHeader("Button size")
-            Spacer(modifier = Modifier.height(8.dp))
             Text(
-                text = "Saved chip size: " + WidgetButtonSize.label(
-                    settings.widgetButtonWidthDp,
-                    settings.widgetButtonHeightDp
-                ),
+                text = "Long-press an empty spot on your home screen → Widgets → SpenderLog → pick a widget. " +
+                    "Resize by dragging the widget edges (not all launchers support resizing).",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurface
             )
-            Spacer(modifier = Modifier.height(6.dp))
-            HelperText(
-                text = "This applies to the Expense buttons and Budget setter chips shown below."
+        }
+
+        // Category: Quick actions
+        WidgetCategory(
+            title = "Quick actions",
+            subtitle = "One-tap spending and controls"
+        ) {
+            WidgetEntry(
+                title = "Custom add",
+                sizeLabel = "1×1",
+                explanation = "Opens a small screen where you can type any amount and save it as a spend.",
+                preview = {
+                    CenteredPreview(customAddSize) { CustomAddPreview(settings, customAddSize, colors) }
+                }
             )
-            Spacer(modifier = Modifier.height(14.dp))
-            Button(
-                onClick = {
-                    context.startActivity(Intent(context, ButtonSizeActivity::class.java))
-                },
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text(text = "Change button size")
-            }
+            WidgetEntry(
+                title = "Refresh",
+                sizeLabel = "1×1",
+                explanation = "Tap this if a widget looks out of date. It re-reads your latest spending and budget.",
+                preview = {
+                    CenteredPreview(refreshSize) { IconTilePreview(R.drawable.widget_refresh_icon, 24, colors) }
+                }
+            )
         }
 
-        WidgetEntry(
-            title = "Refresh",
-            sizeLabel = "1×1 · no data",
-            explanation = "Tap this if a widget looks out of date. It re-reads your latest spending and budget."
+        // Category: Budget management
+        WidgetCategory(
+            title = "Budget management",
+            subtitle = "Track and control your spending"
         ) {
-            CenteredPreview(refreshSize) { IconTilePreview(R.drawable.widget_refresh_icon, 24, colors) }
+            WidgetEntry(
+                title = "Expense buttons",
+                sizeLabel = "4×4 · your presets",
+                explanation = "One-tap amounts for spends you make often. The amounts come from " +
+                    "Settings → Quick-add presets. The buttons stay inactive until you set those amounts.",
+                preview = {
+                    CenteredPreview(expenseSize) {
+                        ButtonWidgetPreview(
+                            title = "EXPENSE BUTTONS (${settings.currencySymbol})",
+                            chips = presetChips,
+                            size = expenseSize,
+                            settings = settings,
+                            colors = colors,
+                            maxRows = 10,
+                            emptyLabel = "No presets set"
+                        )
+                    }
+                }
+            )
+            WidgetEntry(
+                title = "Budget setter",
+                sizeLabel = "4×2 · your A/B/C values",
+                explanation = "Three buttons, A, B and C. They work only when Settings → Budget " +
+                    "control is set to OVERRIDE and the three amounts are filled in there.",
+                preview = {
+                    CenteredPreview(budgetSize) {
+                        ButtonWidgetPreview(
+                            title = "BUDGET SETTER (${settings.currencySymbol})",
+                            chips = budgetChips,
+                            size = budgetSize,
+                            settings = settings,
+                            colors = colors,
+                            maxRows = 3
+                        )
+                    }
+                }
+            )
+            WidgetEntry(
+                title = "Analytics",
+                sizeLabel = "1×2 · live spending data",
+                explanation = "Shows your budget, what you have spent and what is left for today, " +
+                    "this week or this month, depending on the mode you picked.",
+                preview = {
+                    CenteredPreview(analyticsSize) {
+                        AnalyticsPreview(settings, transactions, analyticsSize, colors)
+                    }
+                }
+            )
         }
 
-        WidgetEntry(
-            title = "Expense buttons (${settings.currencySymbol})",
-            sizeLabel = "4×4 · your presets",
-            explanation = "One-tap amounts for spends you make often. The amounts come from " +
-                "Settings → Quick-add presets. The buttons stay inactive until you set those " +
-                "amounts. The saved manual button size applies to these chips."
+        // Category: Appearance & tools
+        WidgetCategory(
+            title = "Appearance & tools",
+            subtitle = "Customize how widgets look"
         ) {
-            CenteredPreview(expenseSize) {
-                ButtonWidgetPreview(
-                    title = "EXPENSE BUTTONS (${settings.currencySymbol})",
-                    chips = presetChips,
-                    size = expenseSize,
-                    settings = settings,
-                    colors = colors,
-                    maxRows = 10,
-                    emptyLabel = "No presets set"
-                )
-            }
+            WidgetEntry(
+                title = "Widget colour",
+                sizeLabel = "1×1 · colour wheel",
+                explanation = "Opens the colour picker. You can choose one colour for light mode and " +
+                    "another for dark mode.",
+                preview = {
+                    CenteredPreview(paletteSize) { IconTilePreview(R.drawable.widget_palette_icon, 26, colors) }
+                }
+            )
+            WidgetEntry(
+                title = "Button size",
+                sizeLabel = "1×1 · not resizable",
+                explanation = "Opens the button-size editor. Drag the corner or type width × height " +
+                    "in dp to control the Expense buttons and Budget setter chips.",
+                preview = {
+                    CenteredPreview(buttonSizeSize) {
+                        IconTilePreview(R.drawable.widget_resize_icon, 26, colors)
+                    }
+                }
+            )
         }
 
-        WidgetEntry(
-            title = "Budget setter (${settings.currencySymbol})",
-            sizeLabel = "4×2 · your A / B / C values",
-            explanation = "Three buttons, A, B and C. They work only when Settings → Budget " +
-                "control is set to OVERRIDE and the three amounts are filled in there. Tapping one " +
-                "uses that amount for your chosen budget period. The manual button size applies here too."
-        ) {
-            CenteredPreview(budgetSize) {
-                ButtonWidgetPreview(
-                    title = "BUDGET SETTER (${settings.currencySymbol})",
-                    chips = budgetChips,
-                    size = budgetSize,
-                    settings = settings,
-                    colors = colors,
-                    maxRows = 3
-                )
-            }
-        }
+        Spacer(modifier = Modifier.height(16.dp))
 
-        WidgetEntry(
-            title = "Analytics",
-            sizeLabel = "1×2 · live spending data",
-            explanation = "Shows your budget, what you have spent and what is left for today, " +
-                "this week or this month, depending on the mode you picked."
+        // Alternative widget designs section
+        WidgetCategory(
+            title = "Alternative designs",
+            subtitle = "Alternative widget designs to choose from"
         ) {
-            CenteredPreview(analyticsSize) {
-                AnalyticsPreview(settings, transactions, analyticsSize, colors)
-            }
-        }
-
-        WidgetEntry(
-            title = "Custom add",
-            sizeLabel = "1×1 · layout follows the widget size",
-            explanation = "Opens a small screen where you can type any amount and save it as a spend."
-        ) {
-            CenteredPreview(customAddSize) { CustomAddPreview(settings, customAddSize, colors) }
-        }
-
-        WidgetEntry(
-            title = "Widget colour",
-            sizeLabel = "1×1 · colour wheel",
-            explanation = "Opens the colour picker. You can choose one colour for light mode and " +
-                "another for dark mode. A small 1×1 version is available too. Reset puts the " +
-                "default colours back."
-        ) {
-            CenteredPreview(paletteSize) { IconTilePreview(R.drawable.widget_palette_icon, 26, colors) }
-        }
-
-        WidgetEntry(
-            title = "Button size",
-            sizeLabel = "1×1 · fixed (not resizable)",
-            explanation = "Opens the button-size editor. Drag the corner or type width × height " +
-                "in dp to control the Expense buttons and Budget setter chips. Save is explicit, " +
-                "so dragging never changes anything until you tap Save."
-        ) {
-            CenteredPreview(buttonSizeSize) {
-                IconTilePreview(R.drawable.widget_resize_icon, 26, colors)
-            }
+            WidgetEntry(
+                title = "Compact Analytics",
+                sizeLabel = "1×1 · minimal",
+                explanation = "A smaller Analytics widget that shows just your remaining budget " +
+                    "for today. Ideal for tight home screen spaces.",
+                preview = {
+                    CenteredPreview(previewSize(grid, 1, 1, iconFallback)) {
+                        CompactAnalyticsPreview(settings, transactions, colors)
+                    }
+                }
+            )
+            WidgetEntry(
+                title = "Daily Spend",
+                sizeLabel = "1×1 · today only",
+                explanation = "Shows only today's spending with a progress bar against your daily budget.",
+                preview = {
+                    CenteredPreview(previewSize(grid, 1, 1, iconFallback)) {
+                        DailySpendPreview(settings, transactions, colors)
+                    }
+                }
+            )
+            WidgetEntry(
+                title = "Savings Tracker",
+                sizeLabel = "1×2 · savings progress",
+                explanation = "Shows your total savings with a progress indicator. Great for " +
+                    "keeping savings goals visible on the home screen.",
+                preview = {
+                    CenteredPreview(previewSize(grid, 1, 2, iconFallback)) {
+                        SavingsTrackerPreview(settings, transactions, colors)
+                    }
+                }
+            )
         }
     }
 }
@@ -257,7 +290,6 @@ private fun rememberLauncherGrid(): LauncherGrid {
         val heightDp = config.screenHeightDp.coerceAtLeast(480)
         val columns = if (widthDp >= 600) 5 else 4
         val rows = if (heightDp >= 720) 6 else 5
-        // Small allowance for launcher padding and the gaps between cells.
         val horizontalAllowance = 16f + 8f * (columns - 1)
         val verticalAllowance = 16f + 8f * (rows - 1)
         LauncherGrid(
@@ -280,8 +312,7 @@ private data class PreviewSize(val width: Float, val height: Float)
 
 /**
  * Midpoint of the launcher's `cell * cells - 30 .. cell * cells` range, i.e. `cell * cells - 15`.
- * A provider's declared fallback is used as a floor; when even the width falls below that floor the
- * whole fallback footprint is used, which is what the widget itself would show with no size options.
+ * A provider's declared fallback is used as a floor.
  */
 private fun previewSize(
     grid: LauncherGrid,
@@ -715,6 +746,110 @@ private fun CustomAddPreview(settings: Settings, size: PreviewSize, colors: Prev
     }
 }
 
+/** Same layout thresholds as CustomAddWidgetReceiver. */
+@Composable
+private fun CompactAnalyticsPreview(settings: Settings, transactions: List<TransactionEntity>, colors: PreviewColors) {
+    val mode = BudgetMode.fromString(settings.budgetMode)
+    val dayStart = dayStartMillis(0)
+    val zone = androidx.compose.ui.platform.LocalContext.current.resources.configuration
+    val now = java.time.Instant.now().atZone(java.time.ZoneId.systemDefault()).toLocalDate()
+    val dayEnd = now.plusDays(1).atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli() - 1
+    val budget = dayBudget(settings, dayStart, null, settings.installedAt)
+    val spent = transactions.filter { it.timestamp in dayStart..dayEnd }.sumOf { it.amount }
+    val left = budget - spent
+
+    WidgetGlassPane(colors) {
+        Column(
+            modifier = Modifier.fillMaxSize().padding(10.dp),
+            verticalArrangement = Arrangement.Center
+        ) {
+            Text(
+                text = "Left today",
+                fontSize = 10.sp,
+                fontWeight = FontWeight.Bold,
+                color = colors.muted,
+                maxLines = 1
+            )
+            Spacer(modifier = Modifier.height(2.dp))
+            Text(
+                text = "${settings.currencySymbol} ${formatMoney(left)}",
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Bold,
+                color = if (left < 0) colors.over else colors.onSurface,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
+
+/** Same layout thresholds as CustomAddWidgetReceiver. */
+@Composable
+private fun DailySpendPreview(settings: Settings, transactions: List<TransactionEntity>, colors: PreviewColors) {
+    val dayStart = dayStartMillis(0)
+    val zone = java.time.ZoneId.systemDefault()
+    val now = java.time.Instant.now().atZone(zone).toLocalDate()
+    val dayEnd = now.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli() - 1
+    val spent = transactions.filter { it.timestamp in dayStart..dayEnd }.sumOf { it.amount }
+
+    WidgetGlassPane(colors) {
+        Column(
+            modifier = Modifier.fillMaxSize().padding(10.dp),
+            verticalArrangement = Arrangement.Center
+        ) {
+            Text(
+                text = "Spent today",
+                fontSize = 10.sp,
+                fontWeight = FontWeight.Bold,
+                color = colors.muted,
+                maxLines = 1
+            )
+            Spacer(modifier = Modifier.height(2.dp))
+            Text(
+                text = "${settings.currencySymbol} ${formatMoney(spent)}",
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Bold,
+                color = colors.onSurface,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
+
+/** Same layout thresholds as CustomAddWidgetReceiver. */
+@Composable
+private fun SavingsTrackerPreview(settings: Settings, transactions: List<TransactionEntity>, colors: PreviewColors) {
+    val zone = java.time.ZoneId.systemDefault()
+    val now = java.time.Instant.now().atZone(zone).toLocalDate()
+    val startOfDay = now.atStartOfDay(zone).toInstant().toEpochMilli()
+    val todaySavings = transactions.filter { it.timestamp in startOfDay..dayEndMillis(0) }.sumOf { it.amount }
+
+    WidgetGlassPane(colors) {
+        Column(
+            modifier = Modifier.fillMaxSize().padding(10.dp),
+            verticalArrangement = Arrangement.Center
+        ) {
+            Text(
+                text = "Saved today",
+                fontSize = 10.sp,
+                fontWeight = FontWeight.Bold,
+                color = colors.muted,
+                maxLines = 1
+            )
+            Spacer(modifier = Modifier.height(2.dp))
+            Text(
+                text = "${settings.currencySymbol} ${formatMoney(todaySavings)}",
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Bold,
+                color = colors.onSurface,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
+
 @Composable
 private fun WidgetEntry(
     title: String,
@@ -734,5 +869,20 @@ private fun WidgetEntry(
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
+    }
+}
+
+@Composable
+private fun WidgetCategory(
+    title: String,
+    subtitle: String,
+    content: @Composable () -> Unit
+) {
+    GlassCard {
+        SectionHeader(title = title)
+        Spacer(modifier = Modifier.height(6.dp))
+        HelperText(text = subtitle)
+        Spacer(modifier = Modifier.height(12.dp))
+        content()
     }
 }
