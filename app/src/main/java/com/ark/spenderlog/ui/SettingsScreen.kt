@@ -54,6 +54,8 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.rememberDateRangePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -152,6 +154,7 @@ fun SettingsScreen(
     }
     var stagedUseDST by remember(settings.useDST) { mutableStateOf(settings.useDST) }
     var stagedWeekStartDay by remember(settings.weekStartDay) { mutableStateOf(settings.weekStartDay) }
+    var showWeekStartDialog by remember { mutableStateOf(false) }
     var stagedReminderHour by remember(settings.reminderHour) { mutableStateOf(settings.reminderHour) }
     var stagedReminderMinute by remember(settings.reminderMinute) { mutableStateOf(settings.reminderMinute) }
     var keepForever by remember(settings.retentionMonths) {
@@ -379,7 +382,10 @@ fun SettingsScreen(
                 Spacer(modifier = Modifier.height(12.dp))
                 WeekStartSection(
                     day = stagedWeekStartDay,
-                    onDayChange = { stagedWeekStartDay = it }
+                    onDayChange = { stagedWeekStartDay = it },
+                    showDialog = showWeekStartDialog,
+                    onDismiss = { showWeekStartDialog = false },
+                    onOpenDialog = { showWeekStartDialog = true }
                 )
             }
 
@@ -1083,8 +1089,14 @@ private fun DSTSection(
 @Composable
 private fun WeekStartSection(
     day: Int,
-    onDayChange: (Int) -> Unit
+    onDayChange: (Int) -> Unit,
+    showDialog: Boolean,
+    onDismiss: () -> Unit,
+    onOpenDialog: () -> Unit
 ) {
+    val dayLabels = listOf(1 to "Monday", 2 to "Tuesday", 3 to "Wednesday", 4 to "Thursday", 5 to "Friday", 6 to "Saturday", 7 to "Sunday")
+    var dialogStagedDay by remember(day) { mutableStateOf(day) }
+
     Column(modifier = Modifier.fillMaxWidth()) {
         SectionHeader("Start of week")
         Spacer(modifier = Modifier.height(3.dp))
@@ -1104,37 +1116,55 @@ private fun WeekStartSection(
                 color = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.weight(1f)
             )
-            val dayName = when (day) {
-                1 -> "Monday"
-                2 -> "Tuesday"
-                3 -> "Wednesday"
-                4 -> "Thursday"
-                5 -> "Friday"
-                6 -> "Saturday"
-                7 -> "Sunday"
-                else -> "Monday"
-            }
-            OutlinedTextField(
-                value = dayName,
-                onValueChange = {
-                    val parsed = when (it) {
-                        "Monday" -> 1
-                        "Tuesday" -> 2
-                        "Wednesday" -> 3
-                        "Thursday" -> 4
-                        "Friday" -> 5
-                        "Saturday" -> 6
-                        "Sunday" -> 7
-                        else -> null
-                    }
-                    if (parsed != null) onDayChange(parsed)
-                },
-                label = { Text("Day") },
-                singleLine = true,
-                readOnly = true,
-                modifier = Modifier.width(140.dp)
-            )
+            val dayName = dayLabels.firstOrNull { it.first == day }?.second ?: "Monday"
+            TextButton(
+                onClick = onOpenDialog,
+                colors = ButtonDefaults.textButtonColors(
+                    contentColor = MaterialTheme.colorScheme.primary
+                )
+            ) { Text("$dayName \u25bc") }
         }
+    }
+
+    if (showDialog) {
+        AlertDialog(
+            onDismissRequest = onDismiss,
+            shape = RoundedCornerShape(24.dp),
+            containerColor = MaterialTheme.colorScheme.surface,
+            title = { Text("Start of week") },
+            text = {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    dayLabels.forEach { (num, label) ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            RadioButton(
+                                selected = num == dialogStagedDay,
+                                onClick = { dialogStagedDay = num }
+                            )
+                            Text(
+                                text = label,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                        HorizontalDivider()
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    onDayChange(dialogStagedDay)
+                    onDismiss()
+                }) { Text("Done") }
+            },
+            dismissButton = {
+                TextButton(onClick = onDismiss) { Text("Cancel") }
+            }
+        )
     }
 }
 
