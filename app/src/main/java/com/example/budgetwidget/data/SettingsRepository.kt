@@ -33,6 +33,7 @@ data class Settings(
     val budgetC: Double = 0.0,
     val widgetColorLight: String = "",
     val widgetColorDark: String = "",
+    val widgetTheme: String = "default",
     val retentionMonths: Long = 0L,
     val profileName: String = "",
     val trackingStartMillis: Long = 0L,
@@ -76,6 +77,7 @@ class SettingsRepository(private val context: Context) {
         val KEY_BUDGET_C = doublePreferencesKey("budget_c")
         val KEY_WIDGET_COLOR_LIGHT = stringPreferencesKey("widget_color_light")
         val KEY_WIDGET_COLOR_DARK = stringPreferencesKey("widget_color_dark")
+        val KEY_WIDGET_THEME = stringPreferencesKey("widget_theme")
         val KEY_WIDGET_BUTTON_WIDTH_DP = intPreferencesKey("widget_button_width_dp")
         val KEY_WIDGET_BUTTON_HEIGHT_DP = intPreferencesKey("widget_button_height_dp")
         val KEY_RETENTION_MONTHS = longPreferencesKey("retention_months")
@@ -158,6 +160,10 @@ class SettingsRepository(private val context: Context) {
 
     val widgetColorDark: Flow<String> = context.dataStore.data.map { prefs ->
         prefs[Keys.KEY_WIDGET_COLOR_DARK] ?: ""
+    }
+
+    val widgetTheme: Flow<String> = context.dataStore.data.map { prefs ->
+        prefs[Keys.KEY_WIDGET_THEME] ?: "default"
     }
 
     val widgetButtonWidthDp: Flow<Int> = context.dataStore.data.map { prefs ->
@@ -293,6 +299,12 @@ class SettingsRepository(private val context: Context) {
         }
     }
 
+    suspend fun setWidgetTheme(value: String) {
+        context.dataStore.edit { prefs ->
+            prefs[Keys.KEY_WIDGET_THEME] = value
+        }
+    }
+
     suspend fun setWidgetButtonSize(widthDp: Int, heightDp: Int) {
         val (width, height) = WidgetButtonSize.normalize(widthDp, heightDp)
         context.dataStore.edit { prefs ->
@@ -353,6 +365,7 @@ class SettingsRepository(private val context: Context) {
         currencySymbol, budgetMode, budgetLimit, presets, installedAt,
         noBudgetDays, weekendDays, weekendNoBudget, themeMode, budgetControl,
         budgetA, budgetB, budgetC, widgetColorLight, widgetColorDark,
+        widgetTheme,
         widgetButtonWidthDp, widgetButtonHeightDp, profileName, trackingStartMillis,
         retentionMonths, reminderEnabled, savingsMode, savingsAmount, useDST
     ) { values ->
@@ -372,15 +385,16 @@ class SettingsRepository(private val context: Context) {
             budgetC = values[12] as Double,
             widgetColorLight = values[13] as String,
             widgetColorDark = values[14] as String,
-            widgetButtonWidthDp = values[15] as Int,
-            widgetButtonHeightDp = values[16] as Int,
-            profileName = values[17] as String,
-            trackingStartMillis = values[18] as Long,
-            retentionMonths = values[19] as Long,
-            reminderEnabled = values[20] as Boolean,
-            savingsMode = values[21] as String,
-            savingsAmount = values[22] as Double,
-            useDST = values[23] as Boolean
+            widgetTheme = values[15] as String,
+            widgetButtonWidthDp = values[16] as Int,
+            widgetButtonHeightDp = values[17] as Int,
+            profileName = values[18] as String,
+            trackingStartMillis = values[19] as Long,
+            retentionMonths = values[20] as Long,
+            reminderEnabled = values[21] as Boolean,
+            savingsMode = values[22] as String,
+            savingsAmount = values[23] as Double,
+            useDST = values[24] as Boolean
         )
     }
 

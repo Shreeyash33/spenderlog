@@ -5,6 +5,7 @@ import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
 import android.content.Context
 import android.content.Intent
+import android.view.View
 import android.widget.RemoteViews
 import com.example.budgetwidget.R
 import com.example.budgetwidget.getAppContainer
@@ -113,9 +114,16 @@ private fun buildBudgetSetterWidget(
         rowIds,
         specs,
         sizeDp,
-        data.settings.widgetButtonWidthDp to data.settings.widgetButtonHeightDp
+        data.settings.widgetButtonWidthDp to data.settings.widgetButtonHeightDp,
+        wireframe = data.settings.widgetTheme == "monochrome wireframe"
     )
-    applyWidgetBackground(views, widgetCustomColorArgb(context, data.settings))
+    if (data.settings.widgetTheme == "monochrome wireframe") {
+        views.setInt(R.id.widget_root, "setBackgroundResource", R.drawable.widget_wireframe_bg)
+        views.setViewVisibility(R.id.widget_bg_overlay, View.GONE)
+        views.setTextColor(R.id.widget_budget_title, wireframeTextColor(context))
+    } else {
+        applyWidgetBackground(views, widgetCustomColorArgb(context, data.settings))
+    }
     return views
 }
 

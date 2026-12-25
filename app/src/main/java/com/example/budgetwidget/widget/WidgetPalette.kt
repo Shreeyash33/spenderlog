@@ -39,3 +39,20 @@ internal fun widgetPalette(context: Context): WidgetPalette {
         over = context.getColor(R.color.widget_over)
     )
 }
+
+internal fun wireframePalette(context: Context): WidgetPalette {
+    return WidgetPalette(
+        surface = context.getColor(R.color.wireframe_bg),
+        onSurface = context.getColor(R.color.wireframe_text),
+        muted = context.getColor(R.color.wireframe_text),
+        primary = context.getColor(R.color.wireframe_text),
+        onPrimary = context.getColor(R.color.wireframe_text),
+        over = context.getColor(R.color.wireframe_expense)
+    )
+}
+
+internal fun wireframeTextColor(context: Context): Int = context.getColor(R.color.wireframe_text)
+internal fun wireframeSavingsColor(context: Context): Int = context.getColor(R.color.wireframe_savings)
+internal fun wireframeExpenseColor(context: Context): Int = context.getColor(R.color.wireframe_expense)
+internal fun wireframeBgColor(context: Context): Int = context.getColor(R.color.wireframe_bg)
+internal fun wireframeBorderColor(context: Context): Int = context.getColor(R.color.wireframe_border)

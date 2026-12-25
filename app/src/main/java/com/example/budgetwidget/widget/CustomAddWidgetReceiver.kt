@@ -82,7 +82,14 @@ private fun buildCustomAddWidget(
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
     )
     views.setOnClickPendingIntent(R.id.widget_custom_add_root, pendingIntent)
-    applyWidgetBackground(views, widgetCustomColorArgb(context, data.settings))
+    if (data.settings.widgetTheme == "monochrome wireframe") {
+        views.setInt(R.id.widget_custom_add_root, "setBackgroundResource", R.drawable.widget_wireframe_bg)
+        views.setViewVisibility(R.id.widget_bg_overlay, View.GONE)
+        views.setTextColor(R.id.widget_custom_add_title, wireframeTextColor(context))
+        views.setTextColor(R.id.widget_custom_add_action, wireframeTextColor(context))
+    } else {
+        applyWidgetBackground(views, widgetCustomColorArgb(context, data.settings))
+    }
     return views
 }
 

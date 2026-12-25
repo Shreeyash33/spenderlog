@@ -16,6 +16,7 @@
         android:visibility="gone" />
 
     <TextView
+        android:id="@+id/widget_custom_add_title"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_gravity="top|start"
@@ -38,6 +39,7 @@
             android:src="@drawable/widget_add_icon" />
 
         <TextView
+            android:id="@+id/widget_custom_add_action"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginStart="8dp"

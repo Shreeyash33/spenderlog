@@ -292,7 +292,8 @@ internal fun populateButtonWidget(
     rowIds: List<Int>,
     specs: List<ButtonSpec>,
     sizeDp: Pair<Int, Int>,
-    manualButtonSizeDp: Pair<Int, Int>? = null
+    manualButtonSizeDp: Pair<Int, Int>? = null,
+    wireframe: Boolean = false
 ) {
     rowIds.forEach {
         views.removeAllViews(it)
@@ -348,6 +349,10 @@ internal fun populateButtonWidget(
                 buttonPaddingPx,
                 verticalPadding
             )
+            if (wireframe) {
+                item.setInt(R.id.widget_preset_text, "setBackgroundResource", R.drawable.widget_wireframe_preset_bg)
+                item.setTextColor(R.id.widget_preset_text, wireframeTextColor(context))
+            }
             item.setOnClickPendingIntent(R.id.widget_preset_text, spec.pendingIntent)
             views.addView(rowId, item)
             index++

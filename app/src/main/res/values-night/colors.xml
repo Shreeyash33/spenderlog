@@ -21,4 +21,11 @@
     <color name="widget_track">#1FFFFFFF</color>
     <color name="widget_pressed">#33FFFFFF</color>
     <color name="widget_outline">#33FFFFFF</color>
+
+    <!-- Monochrome wireframe theme (dark). Text = pure white. Backgrounds = 90% white opacity. -->
+    <color name="wireframe_text">#FFFFFF</color>
+    <color name="wireframe_bg">#E6FFFFFF</color>
+    <color name="wireframe_border">#FFFFFF</color>
+    <color name="wireframe_savings">#32CD32</color>
+    <color name="wireframe_expense">#FF6347</color>
 </resources>

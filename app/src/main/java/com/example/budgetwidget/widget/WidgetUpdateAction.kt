@@ -30,6 +30,7 @@ internal suspend fun refreshAllWidgets(context: Context) {
     refreshCustomAddWidgets(context, manager, data)
     refreshPaletteWidgets(context, manager, data)
     refreshButtonSizeWidgets(context, manager, data)
+    refreshThemeSelectorWidgets(context, manager, data.settings.widgetTheme)
 }
 
 internal fun widgetIdsFor(

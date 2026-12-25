@@ -129,9 +129,17 @@ private fun buildExpenseButtonsWidget(
         rowIds,
         specs,
         widgetSizeDp(manager, appWidgetId, EXPENSE_BUTTONS_FALLBACK_DP),
-        data.settings.widgetButtonWidthDp to data.settings.widgetButtonHeightDp
+        data.settings.widgetButtonWidthDp to data.settings.widgetButtonHeightDp,
+        wireframe = data.settings.widgetTheme == "monochrome wireframe"
     )
-    applyWidgetBackground(views, widgetCustomColorArgb(context, data.settings))
+    if (data.settings.widgetTheme == "monochrome wireframe") {
+        views.setInt(R.id.widget_root, "setBackgroundResource", R.drawable.widget_wireframe_bg)
+        views.setViewVisibility(R.id.widget_bg_overlay, View.GONE)
+        views.setTextColor(R.id.widget_expense_title, wireframeTextColor(context))
+        views.setTextColor(R.id.widget_no_presets, wireframeTextColor(context))
+    } else {
+        applyWidgetBackground(views, widgetCustomColorArgb(context, data.settings))
+    }
     return views
 }
 

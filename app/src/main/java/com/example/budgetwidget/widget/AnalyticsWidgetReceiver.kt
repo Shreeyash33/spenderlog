@@ -5,6 +5,7 @@ import android.appwidget.AppWidgetProvider
 import android.content.Context
 import android.os.Bundle
 import android.util.TypedValue
+import android.view.View
 import android.widget.RemoteViews
 import com.example.budgetwidget.R
 import com.example.budgetwidget.data.BudgetMode
@@ -158,6 +159,14 @@ private suspend fun buildAnalyticsWidget(
     views.setTextViewTextSize(R.id.widget_line_a, TypedValue.COMPLEX_UNIT_SP, labelSize)
     views.setTextViewTextSize(R.id.widget_line_b, TypedValue.COMPLEX_UNIT_SP, baseSize)
     views.setTextViewTextSize(R.id.widget_line_c, TypedValue.COMPLEX_UNIT_SP, baseSize)
-    applyWidgetBackground(views, widgetCustomColorArgb(context, settings))
+    if (data.settings.widgetTheme == "monochrome wireframe") {
+        views.setInt(R.id.widget_root, "setBackgroundResource", R.drawable.widget_wireframe_bg)
+        views.setViewVisibility(R.id.widget_bg_overlay, View.GONE)
+        views.setTextColor(R.id.widget_line_a, wireframeTextColor(context))
+        views.setTextColor(R.id.widget_line_b, wireframeTextColor(context))
+        views.setTextColor(R.id.widget_line_c, if (left < 0) wireframeExpenseColor(context) else wireframeTextColor(context))
+    } else {
+        applyWidgetBackground(views, widgetCustomColorArgb(context, settings))
+    }
     return views
 }

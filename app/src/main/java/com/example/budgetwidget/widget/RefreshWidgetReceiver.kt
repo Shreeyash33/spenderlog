@@ -5,6 +5,7 @@ import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
 import android.content.Context
 import android.content.Intent
+import android.view.View
 import android.widget.RemoteViews
 import com.example.budgetwidget.R
 import kotlinx.coroutines.CoroutineScope
@@ -68,7 +69,13 @@ private fun buildRefreshWidget(context: Context, data: WidgetData): RemoteViews 
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
     )
     views.setOnClickPendingIntent(R.id.widget_refresh_root, pendingIntent)
-    applyWidgetBackground(views, widgetCustomColorArgb(context, data.settings))
+    if (data.settings.widgetTheme == "monochrome wireframe") {
+        views.setInt(R.id.widget_refresh_root, "setBackgroundResource", R.drawable.widget_wireframe_bg)
+        views.setViewVisibility(R.id.widget_bg_overlay, View.GONE)
+        views.setInt(R.id.widget_refresh_icon, "setColorFilter", wireframeTextColor(context))
+    } else {
+        applyWidgetBackground(views, widgetCustomColorArgb(context, data.settings))
+    }
     return views
 }
 

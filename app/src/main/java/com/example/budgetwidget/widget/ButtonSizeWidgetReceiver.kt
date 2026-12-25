@@ -6,6 +6,7 @@ import android.appwidget.AppWidgetProvider
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
+import android.view.View
 import android.widget.RemoteViews
 import com.example.budgetwidget.R
 import kotlinx.coroutines.CoroutineScope
@@ -70,7 +71,12 @@ private fun buildButtonSizeWidget(context: Context, data: WidgetData): RemoteVie
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
     )
     views.setOnClickPendingIntent(R.id.widget_button_size_root, pendingIntent)
-    applyWidgetBackground(views, widgetCustomColorArgb(context, data.settings))
+    if (data.settings.widgetTheme == "monochrome wireframe") {
+        views.setInt(R.id.widget_button_size_root, "setBackgroundResource", R.drawable.widget_wireframe_bg)
+        views.setViewVisibility(R.id.widget_bg_overlay, View.GONE)
+    } else {
+        applyWidgetBackground(views, widgetCustomColorArgb(context, data.settings))
+    }
     return views
 }
 
