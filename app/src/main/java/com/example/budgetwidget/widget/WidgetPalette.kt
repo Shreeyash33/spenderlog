@@ -47,12 +47,12 @@ internal fun wireframePalette(context: Context): WidgetPalette {
         muted = context.getColor(R.color.wireframe_text),
         primary = context.getColor(R.color.wireframe_text),
         onPrimary = context.getColor(R.color.wireframe_text),
-        over = context.getColor(R.color.wireframe_expense)
+        over = context.getColor(R.color.analytics_red)
     )
 }
 
 internal fun wireframeTextColor(context: Context): Int = context.getColor(R.color.wireframe_text)
 internal fun wireframeSavingsColor(context: Context): Int = context.getColor(R.color.wireframe_savings)
-internal fun wireframeExpenseColor(context: Context): Int = context.getColor(R.color.wireframe_expense)
+internal fun wireframeExpenseColor(context: Context): Int = context.getColor(R.color.analytics_red)
 internal fun wireframeBgColor(context: Context): Int = context.getColor(R.color.wireframe_bg)
 internal fun wireframeBorderColor(context: Context): Int = context.getColor(R.color.wireframe_border)

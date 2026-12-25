@@ -29,5 +29,6 @@
     <color name="wireframe_bg">#CCFFFFFF</color>
     <color name="wireframe_border">#000000</color>
     <color name="wireframe_savings">#006400</color>
-    <color name="wireframe_expense">#8B0000</color>
+    <color name="analytics_red">#C62828</color>
+    <color name="analytics_green">#2E7D32</color>
 </resources>

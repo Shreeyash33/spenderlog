@@ -17,7 +17,7 @@ internal const val BUTTON_GAP_DP = 4f
 internal const val BUTTON_MIN_TEXT_SP = 9f
 internal const val BUTTON_MAX_TEXT_SP = 26f
 internal const val ANALYTICS_MIN_TEXT_SP = 9f
-internal const val ANALYTICS_MAX_TEXT_SP = 34f
+internal const val ANALYTICS_MAX_TEXT_SP = 18f
 internal const val TEXT_CHAR_WIDTH_FACTOR = 0.62f
 
 private const val BUTTON_PADDING_DP = 4f

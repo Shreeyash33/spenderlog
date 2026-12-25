@@ -310,7 +310,7 @@ private fun rememberPreviewColors(settings: Settings): PreviewColors {
         PreviewColors(
             onSurface = Color(if (isWireframe) context.getColor(R.color.wireframe_text) else palette.onSurface),
             muted = Color(if (isWireframe) context.getColor(R.color.wireframe_text) else palette.muted),
-            over = Color(if (isWireframe) context.getColor(R.color.wireframe_expense) else palette.over),
+            over = Color(if (isWireframe) context.getColor(R.color.analytics_red) else palette.over),
             glassTop = Color(context.getColor(R.color.widget_glass_top)),
             glassMid = Color(context.getColor(R.color.widget_glass_mid)),
             glassBottom = Color(context.getColor(R.color.widget_glass_bottom)),

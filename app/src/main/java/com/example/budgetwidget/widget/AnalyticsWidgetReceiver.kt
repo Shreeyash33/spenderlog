@@ -134,9 +134,6 @@ private suspend fun buildAnalyticsWidget(
     views.setTextViewText(R.id.widget_line_a, lineA)
     views.setTextViewText(R.id.widget_line_b, lineB)
     views.setTextViewText(R.id.widget_line_c, lineC)
-    if (left < 0) {
-        views.setTextColor(R.id.widget_line_c, palette.over)
-    }
 
     val contentWidthDp = (widthDp - 40).coerceAtLeast(1).toFloat()
     val contentHeightDp = (heightDp - 40).coerceAtLeast(1).toFloat()
@@ -144,7 +141,7 @@ private suspend fun buildAnalyticsWidget(
     val widthFit = listOf(lineA, lineB, lineC).minOf {
         fitTextSizeSp(
             it,
-            contentWidthDp * 2f,
+            contentWidthDp,
             Float.MAX_VALUE,
             TEXT_CHAR_WIDTH_FACTOR,
             ANALYTICS_MIN_TEXT_SP,
@@ -159,17 +156,19 @@ private suspend fun buildAnalyticsWidget(
     views.setTextViewTextSize(R.id.widget_line_a, TypedValue.COMPLEX_UNIT_SP, labelSize)
     views.setTextViewTextSize(R.id.widget_line_b, TypedValue.COMPLEX_UNIT_SP, baseSize)
     views.setTextViewTextSize(R.id.widget_line_c, TypedValue.COMPLEX_UNIT_SP, baseSize)
-    if (data.settings.widgetTheme == "monochrome wireframe") {
+    val isWireframe = data.settings.widgetTheme == "monochrome wireframe"
+    val defaultTextColor = if (isWireframe) wireframeTextColor(context) else context.getColor(R.color.widget_on_surface)
+    val redColor = context.getColor(R.color.analytics_red)
+    val greenColor = context.getColor(R.color.analytics_green)
+    if (isWireframe) {
         applyWireframeBackground(views, R.id.widget_root, widgetCustomColorArgb(context, data.settings))
         views.setTextColor(R.id.widget_line_a, wireframeTextColor(context))
-        views.setTextColor(R.id.widget_line_b, wireframeTextColor(context))
-        views.setTextColor(R.id.widget_line_c, if (left < 0) wireframeExpenseColor(context) else wireframeTextColor(context))
     } else {
         views.setInt(R.id.widget_root, "setBackgroundResource", R.drawable.widget_card_bg)
         applyWidgetBackground(views, widgetCustomColorArgb(context, settings))
         views.setTextColor(R.id.widget_line_a, context.getColor(R.color.widget_on_surface))
-        views.setTextColor(R.id.widget_line_b, context.getColor(R.color.widget_on_surface))
-        views.setTextColor(R.id.widget_line_c, context.getColor(R.color.widget_on_surface))
     }
+    views.setTextColor(R.id.widget_line_b, if (spent > 0) redColor else defaultTextColor)
+    views.setTextColor(R.id.widget_line_c, if (left < 0) redColor else if (left > 0) greenColor else defaultTextColor)
     return views
 }

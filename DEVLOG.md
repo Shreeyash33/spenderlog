@@ -188,3 +188,8 @@ User: the app looked "simplistic... like a child designed it", asked for glassmo
   - Pruning must be driven from a saved setting *and* the daily refresh, not just at save time: a user can lower retention and then never open the app again, and the widgets would keep reading rows older than the window.
   - This AVD died three times during verification with no guest-side log; the cause was a stale instance registry. `multiinstance.lock`, `hardware-qemu.ini.lock` and `%TEMP%\avd\running\pid_*.ini` all have to be removed before relaunching, otherwise the emulator exits immediately with "Running multiple emulators with the same AVD is an experimental feature". Launching through `Start-Process` from a short-lived shell can also orphan/kill it - `Invoke-CimMethod Win32_Process Create` detaches it cleanly.
 - Crash protection: backups refreshed to `%USERPROFILE%\Documents\SpenderLogBackups` (see end-of-session refresh).
+## Wireframe widget theme (Dec 2026)
+- Added monochrome wireframe widget style: settings key/widgetTheme, color/drawable resources, WidgetPalette helpers, applyWireframeBackground across all 8 receivers.
+- New 1x1 ThemeSelectorWidgetReceiver + ThemeSelectorActivity dialog (Default/Wireframe), manifest registration, refreshThemeSelectorWidgets.
+- SettingsScreen "Widget style" segmented control with stagedWidgetTheme/persist flow; AnalyticsWidget red/green text colors; dashed borders refined.
+- Updated WidgetsScreen guide/previews; analytics text sizing adjusted.

@@ -93,7 +93,7 @@ import java.util.Locale
 private val currencyOptions = listOf("\u0024", "\u0930\u0941", "NPR", "\u20B9", "\u20AC", "\u00A3")
 private val controlOptions = listOf("FIXED", "OVERRIDE")
 private val themeOptions = listOf("SYSTEM", "LIGHT", "DARK")
-private val widgetThemeOptions = listOf("default" to "Default", "monochrome wireframe" to "Monochrome Wireframe")
+private val widgetThemeOptions = listOf("default" to "Default", "monochrome wireframe" to "Wireframe")
 private val retentionPresets = listOf(1L, 6L, 12L, 24L, 60L, 120L, 1200L)
 private val cutoffFormatter = DateTimeFormatter.ofPattern("d MMM yyyy", Locale.getDefault())
 private val FieldShape = RoundedCornerShape(14.dp)
@@ -1029,7 +1029,7 @@ private fun AppearanceSection(
     onThemeSelected: (String) -> Unit
 ) {
     Column(modifier = Modifier.fillMaxWidth()) {
-        SectionHeader("Appearance")
+        SectionHeader("App appearance")
         Spacer(modifier = Modifier.height(3.dp))
         HelperText("App theme")
         Spacer(modifier = Modifier.height(10.dp))
@@ -1048,7 +1048,7 @@ private fun WidgetThemeSection(
     onWidgetThemeSelected: (String) -> Unit
 ) {
     Column(modifier = Modifier.fillMaxWidth()) {
-        SectionHeader("Widget theme")
+        SectionHeader("Widget style")
         Spacer(modifier = Modifier.height(3.dp))
         HelperText("Choose how widgets look on your home screen")
         Spacer(modifier = Modifier.height(10.dp))
@@ -1072,7 +1072,7 @@ private fun WidgetThemeSection(
         }
         Spacer(modifier = Modifier.height(6.dp))
         HelperText(
-            "Monochrome Wireframe uses sharp corners, dashed borders and black-and-white colours."
+            "Wireframe uses sharp corners, dashed borders and black-and-white colours."
         )
     }
 }
