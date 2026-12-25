@@ -1,4 +1,4 @@
-import java.util.Properties
+﻿import java.util.Properties
 
 plugins {
     id("com.android.application")
@@ -14,11 +14,11 @@ val keystoreProperties = Properties().apply {
 }
 
 android {
-    namespace = "com.example.budgetwidget"
+    namespace = "com.ark.spenderlog"
     compileSdk = 34
 
     defaultConfig {
-        applicationId = "com.example.budgetwidget"
+        applicationId = "com.ark.spenderlog"
         minSdk = 29
         targetSdk = 34
         versionCode = 2
@@ -100,3 +100,4 @@ dependencies {
     androidTestImplementation("androidx.compose.ui:ui-test-junit4")
     androidTestImplementation("androidx.test.ext:junit:1.1.5")
 }
+
