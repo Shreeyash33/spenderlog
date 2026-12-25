@@ -97,6 +97,7 @@ fun WidgetsScreen(
     val customAddSize = previewSize(grid, 1, 1, iconFallback)
     val paletteSize = previewSize(grid, 1, 1, iconFallback)
     val buttonSizeSize = previewSize(grid, 1, 1, iconFallback)
+    val themeSelectorSize = previewSize(grid, 1, 1, iconFallback)
 
     val presetChips = parsePresetButtons(settings.presets).map { value ->
         PreviewChip(label = formatMoney(value), enabled = value > 0.0)
@@ -234,6 +235,17 @@ fun WidgetsScreen(
                     }
                 }
             )
+            WidgetEntry(
+                title = "Theme selector",
+                sizeLabel = "1×1 · paintbrush icon",
+                explanation = "Opens a picker to switch widgets between Default and Monochrome Wireframe. " +
+                    "The same setting is available in Settings → Widget theme.",
+                preview = {
+                    CenteredPreview(themeSelectorSize) {
+                        ThemeSelectorPreview(colors)
+                    }
+                }
+            )
         }
     }
 }
@@ -292,19 +304,21 @@ private fun previewSize(
 @Composable
 private fun rememberPreviewColors(settings: Settings): PreviewColors {
     val context = LocalContext.current
-    return remember(context, settings.widgetColorLight, settings.widgetColorDark) {
+    return remember(context, settings.widgetColorLight, settings.widgetColorDark, settings.widgetTheme) {
         val palette = widgetPalette(context)
+        val isWireframe = settings.widgetTheme == "monochrome wireframe"
         PreviewColors(
-            onSurface = Color(palette.onSurface),
-            muted = Color(palette.muted),
-            over = Color(palette.over),
+            onSurface = Color(if (isWireframe) context.getColor(R.color.wireframe_text) else palette.onSurface),
+            muted = Color(if (isWireframe) context.getColor(R.color.wireframe_text) else palette.muted),
+            over = Color(if (isWireframe) context.getColor(R.color.wireframe_expense) else palette.over),
             glassTop = Color(context.getColor(R.color.widget_glass_top)),
             glassMid = Color(context.getColor(R.color.widget_glass_mid)),
             glassBottom = Color(context.getColor(R.color.widget_glass_bottom)),
-            edge = Color(context.getColor(R.color.widget_glass_edge)),
+            edge = Color(if (isWireframe) context.getColor(R.color.wireframe_border) else context.getColor(R.color.widget_glass_edge)),
             chipTop = Color(context.getColor(R.color.widget_chip_top)),
             chipBottom = Color(context.getColor(R.color.widget_chip_bottom)),
-            tint = widgetCustomColorArgb(context, settings)?.let(::Color)
+            tint = widgetCustomColorArgb(context, settings)?.let(::Color),
+            widgetTheme = settings.widgetTheme
         )
     }
 }
@@ -319,7 +333,8 @@ private data class PreviewColors(
     val edge: Color,
     val chipTop: Color,
     val chipBottom: Color,
-    val tint: Color?
+    val tint: Color?,
+    val widgetTheme: String
 )
 
 /** Fixed-size wrapper which scales an oversized preview down to the available card width. */
@@ -364,17 +379,21 @@ private fun WidgetGlassPane(
     colors: PreviewColors,
     content: @Composable BoxScope.() -> Unit
 ) {
-    val corner = RoundedCornerShape(26.dp)
+    val isWireframe = colors.widgetTheme == "monochrome wireframe"
+    val corner = if (isWireframe) RoundedCornerShape(0.dp) else RoundedCornerShape(26.dp)
+    val background = if (isWireframe) {
+        Modifier.background(colors.muted)
+    } else {
+        Modifier.background(Brush.verticalGradient(listOf(colors.glassTop, colors.glassMid, colors.glassBottom)))
+    }
     Box(
         modifier = Modifier
             .fillMaxSize()
             .clip(corner)
-            .background(
-                Brush.verticalGradient(listOf(colors.glassTop, colors.glassMid, colors.glassBottom))
-            )
-            .border(1.dp, colors.edge, corner)
+            .then(background)
+            .border(if (isWireframe) 1.dp else 0.dp, colors.edge, corner)
     ) {
-        if (colors.tint != null) {
+        if (colors.tint != null && !isWireframe) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -396,6 +415,20 @@ private fun IconTilePreview(iconRes: Int, iconSizeDp: Int, colors: PreviewColors
             modifier = Modifier
                 .align(Alignment.Center)
                 .size(iconSizeDp.dp)
+        )
+    }
+}
+
+@Composable
+private fun ThemeSelectorPreview(colors: PreviewColors) {
+    WidgetGlassPane(colors) {
+        Icon(
+            painter = painterResource(R.drawable.widget_paintbrush_icon),
+            contentDescription = null,
+            tint = Color.Unspecified,
+            modifier = Modifier
+                .align(Alignment.Center)
+                .size(24.dp)
         )
     }
 }
@@ -476,11 +509,16 @@ private fun ChipGridPreview(chips: List<PreviewChip>, grid: ChipGrid, colors: Pr
                                 .weight(1f)
                                 .fillMaxHeight()
                                 .alpha(if (chip.enabled) 1f else 0.45f)
-                                .clip(RoundedCornerShape(14.dp))
-                                .background(
-                                    Brush.verticalGradient(listOf(colors.chipTop, colors.chipBottom))
+                                .clip(if (colors.widgetTheme == "monochrome wireframe") RoundedCornerShape(0.dp) else RoundedCornerShape(14.dp))
+                                .then(
+                                    if (colors.widgetTheme == "monochrome wireframe") Modifier.background(Color.Transparent)
+                                    else Modifier.background(Brush.verticalGradient(listOf(colors.chipTop, colors.chipBottom)))
                                 )
-                                .border(1.dp, colors.edge, RoundedCornerShape(14.dp)),
+                                .border(
+                                    if (colors.widgetTheme == "monochrome wireframe") 1.dp else 0.dp,
+                                    if (colors.widgetTheme == "monochrome wireframe") colors.edge else Color.Unspecified,
+                                    if (colors.widgetTheme == "monochrome wireframe") RoundedCornerShape(0.dp) else RoundedCornerShape(14.dp)
+                                ),
                             contentAlignment = Alignment.Center
                         ) {
                             Text(

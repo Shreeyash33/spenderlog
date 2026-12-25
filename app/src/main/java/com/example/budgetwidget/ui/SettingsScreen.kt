@@ -93,6 +93,7 @@ import java.util.Locale
 private val currencyOptions = listOf("\u0024", "\u0930\u0941", "NPR", "\u20B9", "\u20AC", "\u00A3")
 private val controlOptions = listOf("FIXED", "OVERRIDE")
 private val themeOptions = listOf("SYSTEM", "LIGHT", "DARK")
+private val widgetThemeOptions = listOf("default" to "Default", "monochrome wireframe" to "Monochrome Wireframe")
 private val retentionPresets = listOf(1L, 6L, 12L, 24L, 60L, 120L, 1200L)
 private val cutoffFormatter = DateTimeFormatter.ofPattern("d MMM yyyy", Locale.getDefault())
 private val FieldShape = RoundedCornerShape(14.dp)
@@ -138,6 +139,7 @@ fun SettingsScreen(
         mutableStateOf(settings.weekendNoBudget)
     }
     var stagedTheme by remember(settings.themeMode) { mutableStateOf(settings.themeMode) }
+    var stagedWidgetTheme by remember(settings.widgetTheme) { mutableStateOf(settings.widgetTheme) }
     var stagedReminderEnabled by remember(settings.reminderEnabled) {
         mutableStateOf(settings.reminderEnabled)
     }
@@ -220,6 +222,7 @@ fun SettingsScreen(
         stagedWeekendDays != parseWeekendDays(settings.weekendDays) ||
         stagedWeekendNoBudget != settings.weekendNoBudget ||
         stagedTheme != settings.themeMode ||
+        stagedWidgetTheme != settings.widgetTheme ||
         stagedReminderEnabled != settings.reminderEnabled ||
         stagedRetention != settings.retentionMonths ||
         stagedSavingsMode != settings.savingsMode ||
@@ -242,6 +245,7 @@ fun SettingsScreen(
             viewModel.saveWeekendDays(stagedWeekendDays.sorted().joinToString(","))
             viewModel.saveWeekendNoBudget(stagedWeekendNoBudget)
             viewModel.saveThemeMode(stagedTheme)
+            viewModel.saveWidgetTheme(stagedWidgetTheme)
             viewModel.saveReminderEnabled(stagedReminderEnabled)
             viewModel.saveRetentionMonths(stagedRetention)
             viewModel.saveSavingsMode(stagedSavingsMode)
@@ -321,6 +325,11 @@ fun SettingsScreen(
                 AppearanceSection(
                     stagedTheme = stagedTheme,
                     onThemeSelected = { stagedTheme = it }
+                )
+                Spacer(modifier = Modifier.height(12.dp))
+                WidgetThemeSection(
+                    stagedWidgetTheme = stagedWidgetTheme,
+                    onWidgetThemeSelected = { stagedWidgetTheme = it }
                 )
             }
 
@@ -1028,6 +1037,42 @@ private fun AppearanceSection(
             options = themeOptions,
             selected = stagedTheme,
             onSelected = onThemeSelected
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun WidgetThemeSection(
+    stagedWidgetTheme: String,
+    onWidgetThemeSelected: (String) -> Unit
+) {
+    Column(modifier = Modifier.fillMaxWidth()) {
+        SectionHeader("Widget theme")
+        Spacer(modifier = Modifier.height(3.dp))
+        HelperText("Choose how widgets look on your home screen")
+        Spacer(modifier = Modifier.height(10.dp))
+        SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+            widgetThemeOptions.forEachIndexed { index, (label, value) ->
+                SegmentedButton(
+                    selected = stagedWidgetTheme == value,
+                    onClick = { onWidgetThemeSelected(value) },
+                    shape = SegmentedButtonDefaults.itemShape(
+                        index = index,
+                        count = widgetThemeOptions.size
+                    )
+                ) {
+                    Text(
+                        text = label,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+        }
+        Spacer(modifier = Modifier.height(6.dp))
+        HelperText(
+            "Monochrome Wireframe uses sharp corners, dashed borders and black-and-white colours."
         )
     }
 }

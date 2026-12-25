@@ -221,6 +221,11 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
         container.settingsRepository.setThemeMode(value)
     }
 
+    suspend fun saveWidgetTheme(value: String) {
+        container.settingsRepository.setWidgetTheme(value)
+        refreshWidget()
+    }
+
     suspend fun saveBudgetControl(value: String) {
         container.settingsRepository.setBudgetControl(value)
         refreshWidget()
