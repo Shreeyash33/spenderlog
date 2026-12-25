@@ -592,7 +592,7 @@ private fun AnalyticsPreview(
             budget = periodBudget(settings, dayOverride, System.currentTimeMillis())
         }
         BudgetMode.WEEKLY, BudgetMode.MONTHLY -> {
-            start = periodStartMillis(mode.name)
+            start = periodStartMillis(mode.name, System.currentTimeMillis(), settings.weekStartDay)
             budget = periodBudget(settings, dayOverride, System.currentTimeMillis())
         }
     }

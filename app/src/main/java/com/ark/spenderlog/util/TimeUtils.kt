@@ -40,11 +40,15 @@ fun dayEndMillis(offsetDays: Int = 0, useDST: Boolean = false): Long {
 }
 
 /** Start of the active budget period containing [nowMillis], in the system time zone. */
-fun periodStartMillis(mode: String, nowMillis: Long = System.currentTimeMillis()): Long {
+fun periodStartMillis(
+    mode: String,
+    nowMillis: Long = System.currentTimeMillis(),
+    weekStartDay: Int = 1
+): Long {
     val zone = ZoneId.systemDefault()
     val date = Instant.ofEpochMilli(nowMillis).atZone(zone).toLocalDate()
     val periodStart = when (mode.uppercase(Locale.ROOT)) {
-        "WEEKLY" -> date.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+        "WEEKLY" -> date.with(TemporalAdjusters.previousOrSame(DayOfWeek.of(weekStartDay.coerceIn(1, 7))))
         "MONTHLY" -> date.withDayOfMonth(1)
         else -> date
     }

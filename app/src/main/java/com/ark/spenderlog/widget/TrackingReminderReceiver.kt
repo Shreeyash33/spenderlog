@@ -42,7 +42,7 @@ class TrackingReminderReceiver : BroadcastReceiver() {
                     return@launch
                 }
 
-                TrackingReminderScheduler.schedule(context)
+                TrackingReminderScheduler.schedule(context, settings.reminderHour, settings.reminderMinute)
 
                 val manager = appContext.getSystemService(NotificationManager::class.java)
                 if (!canPost(appContext, manager)) return@launch
@@ -53,7 +53,7 @@ class TrackingReminderReceiver : BroadcastReceiver() {
                 val mode = BudgetMode.fromString(settings.budgetMode)
                 if (!isBudgetPeriodEnd(mode, today)) return@launch
 
-                val periodStart = periodStartMillis(mode.name, now)
+                val periodStart = periodStartMillis(mode.name, now, settings.weekStartDay)
                 if (container.settingsRepository.lastReminderPeriod.first() == periodStart) return@launch
 
                 val override = container.settingsRepository.dayBudgetOverride.first()

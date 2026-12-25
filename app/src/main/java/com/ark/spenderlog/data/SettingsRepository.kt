@@ -40,9 +40,12 @@ data class Settings(
     val reminderEnabled: Boolean = false,
     val widgetButtonWidthDp: Int = 0,
     val widgetButtonHeightDp: Int = 0,
-    val savingsMode: String = "SEPARATE",
+    val savingsMode: String = "COMPUTED",
     val savingsAmount: Double = 0.0,
-    val useDST: Boolean = false
+    val useDST: Boolean = true,
+    val weekStartDay: Int = 1,
+    val reminderHour: Int = 23,
+    val reminderMinute: Int = 0
 )
 
 data class DayBudgetOverride(val value: Double, val dayStart: Long)
@@ -87,14 +90,17 @@ class SettingsRepository(private val context: Context) {
         val KEY_DAY_OVERRIDE_DATE = longPreferencesKey("day_override_date")
         val KEY_REMINDER_ENABLED = booleanPreferencesKey("reminder_enabled")
         val KEY_LAST_REMINDER_PERIOD = longPreferencesKey("last_reminder_period")
+        val KEY_REMINDER_HOUR = intPreferencesKey("reminder_hour")
+        val KEY_REMINDER_MINUTE = intPreferencesKey("reminder_minute")
         val KEY_SAVINGS_MODE = stringPreferencesKey("savings_mode")
         val KEY_SAVINGS_AMOUNT = doublePreferencesKey("savings_amount")
         val KEY_USE_DST = booleanPreferencesKey("use_dst")
+        val KEY_WEEK_START_DAY = intPreferencesKey("week_start_day")
         val KEY_LAST_SAVINGS_PERIOD_END = longPreferencesKey("last_savings_period_end")
     }
 
     val currencySymbol: Flow<String> = context.dataStore.data.map { prefs ->
-        prefs[Keys.KEY_CURRENCY] ?: "\u0930\u0941"
+        prefs[Keys.KEY_CURRENCY] ?: "$"
     }
 
     val budgetMode: Flow<String> = context.dataStore.data.map { prefs ->
@@ -102,7 +108,7 @@ class SettingsRepository(private val context: Context) {
     }
 
     val budgetLimit: Flow<Double> = context.dataStore.data.map { prefs ->
-        prefs[Keys.KEY_BUDGET_LIMIT] ?: 500.0
+        prefs[Keys.KEY_BUDGET_LIMIT] ?: 0.0
     }
 
     val presets: Flow<String> = context.dataStore.data.map { prefs ->
@@ -188,7 +194,7 @@ class SettingsRepository(private val context: Context) {
     }
 
     val reminderEnabled: Flow<Boolean> = context.dataStore.data.map { prefs ->
-        prefs[Keys.KEY_REMINDER_ENABLED] ?: false
+        prefs[Keys.KEY_REMINDER_ENABLED] ?: true
     }
 
     val lastReminderPeriod: Flow<Long> = context.dataStore.data.map { prefs ->
@@ -196,11 +202,23 @@ class SettingsRepository(private val context: Context) {
     }
 
     val savingsMode: Flow<String> = context.dataStore.data.map { prefs ->
-        prefs[Keys.KEY_SAVINGS_MODE] ?: "SEPARATE"
+        prefs[Keys.KEY_SAVINGS_MODE] ?: "COMPUTED"
     }
 
     val useDST: Flow<Boolean> = context.dataStore.data.map { prefs ->
-        prefs[Keys.KEY_USE_DST] ?: false
+        prefs[Keys.KEY_USE_DST] ?: true
+    }
+
+    val weekStartDay: Flow<Int> = context.dataStore.data.map { prefs ->
+        prefs[Keys.KEY_WEEK_START_DAY] ?: 1
+    }
+
+    val reminderHour: Flow<Int> = context.dataStore.data.map { prefs ->
+        prefs[Keys.KEY_REMINDER_HOUR] ?: 23
+    }
+
+    val reminderMinute: Flow<Int> = context.dataStore.data.map { prefs ->
+        prefs[Keys.KEY_REMINDER_MINUTE] ?: 0
     }
 
     val lastSavingsPeriodEnd: Flow<Long> = context.dataStore.data.map { prefs ->
@@ -290,7 +308,7 @@ class SettingsRepository(private val context: Context) {
     }
 
     suspend fun setDayBudgetOverride(value: Double) {
-        val periodStart = periodStartMillis(budgetMode.first())
+        val periodStart = periodStartMillis(budgetMode.first(), System.currentTimeMillis(), weekStartDay.first())
         context.dataStore.edit { prefs ->
             prefs[Keys.KEY_DAY_OVERRIDE] = value
             prefs[Keys.KEY_DAY_OVERRIDE_DATE] = periodStart
@@ -389,9 +407,12 @@ class SettingsRepository(private val context: Context) {
             prefs[Keys.KEY_PROFILE_NAME] = settings.profileName
             prefs[Keys.KEY_TRACKING_START_MILLIS] = settings.trackingStartMillis
             prefs[Keys.KEY_REMINDER_ENABLED] = settings.reminderEnabled
+            prefs[Keys.KEY_REMINDER_HOUR] = settings.reminderHour
+            prefs[Keys.KEY_REMINDER_MINUTE] = settings.reminderMinute
             prefs[Keys.KEY_SAVINGS_MODE] = settings.savingsMode
             prefs[Keys.KEY_SAVINGS_AMOUNT] = settings.savingsAmount
             prefs[Keys.KEY_USE_DST] = settings.useDST
+            prefs[Keys.KEY_WEEK_START_DAY] = settings.weekStartDay
         }
     }
 
@@ -440,7 +461,10 @@ class SettingsRepository(private val context: Context) {
             reminderEnabled = values[21] as Boolean,
             savingsMode = values[22] as String,
             savingsAmount = values[23] as Double,
-            useDST = values[24] as Boolean
+            useDST = values[24] as Boolean,
+            weekStartDay = if (values.size > 25) values[25] as Int else 1,
+            reminderHour = if (values.size > 26) values[26] as Int else 23,
+            reminderMinute = if (values.size > 27) values[27] as Int else 0
         )
     }
 

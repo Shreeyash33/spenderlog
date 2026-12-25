@@ -33,7 +33,11 @@ class SpenderLogApplication : Application() {
                 reconcileMissedPeriodSavings(container)
                 val reminderEnabled = container.settingsRepository.reminderEnabled.first()
                 if (reminderEnabled) {
-                    TrackingReminderScheduler.schedule(this@SpenderLogApplication)
+                    TrackingReminderScheduler.schedule(
+                        this@SpenderLogApplication,
+                        container.settingsRepository.reminderHour.first(),
+                        container.settingsRepository.reminderMinute.first()
+                    )
                 } else {
                     TrackingReminderScheduler.cancel(this@SpenderLogApplication)
                 }

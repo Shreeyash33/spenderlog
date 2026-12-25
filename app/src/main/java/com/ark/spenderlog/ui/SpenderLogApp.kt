@@ -293,7 +293,11 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
     suspend fun saveReminderEnabled(value: Boolean) {
         container.settingsRepository.setReminderEnabled(value)
         if (value) {
-            TrackingReminderScheduler.schedule(container.appContext)
+            TrackingReminderScheduler.schedule(
+                container.appContext,
+                container.settingsRepository.reminderHour.first(),
+                container.settingsRepository.reminderMinute.first()
+            )
         } else {
             TrackingReminderScheduler.cancel(container.appContext)
         }

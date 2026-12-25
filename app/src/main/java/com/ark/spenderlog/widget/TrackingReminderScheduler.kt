@@ -10,10 +10,9 @@ import java.util.Calendar
 object TrackingReminderScheduler {
 
     private const val REQUEST_CODE = 2002
-    private const val HOUR_OF_DAY = 23
 
-    /** One alarm per day at 11 PM; the receiver re-arms itself after each firing. */
-    fun schedule(context: Context) {
+    /** One alarm per day at the configured time; the receiver re-arms itself after each firing. */
+    fun schedule(context: Context, hour: Int = 23, minute: Int = 0) {
         val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
         val pendingIntent = PendingIntent.getBroadcast(
             context,
@@ -22,8 +21,8 @@ object TrackingReminderScheduler {
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
         val next = Calendar.getInstance().apply {
-            set(Calendar.HOUR_OF_DAY, HOUR_OF_DAY)
-            set(Calendar.MINUTE, 0)
+            set(Calendar.HOUR_OF_DAY, hour.coerceIn(0, 23))
+            set(Calendar.MINUTE, minute.coerceIn(0, 59))
             set(Calendar.SECOND, 0)
             set(Calendar.MILLISECOND, 0)
             if (timeInMillis <= System.currentTimeMillis()) add(Calendar.DAY_OF_YEAR, 1)

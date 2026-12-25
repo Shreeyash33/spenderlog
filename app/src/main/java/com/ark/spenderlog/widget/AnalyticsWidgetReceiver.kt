@@ -90,7 +90,7 @@ private suspend fun buildAnalyticsWidget(
             budget = periodBudget(settings, data.dayOverride, now)
         }
         BudgetMode.WEEKLY, BudgetMode.MONTHLY -> {
-            start = periodStartMillis(mode.name, now)
+            start = periodStartMillis(mode.name, now, settings.weekStartDay)
             budget = periodBudget(settings, data.dayOverride, now)
         }
     }

@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -149,6 +150,10 @@ fun SettingsScreen(
     var stagedSavingsAmount by remember(settings.savingsAmount) {
         mutableStateOf(settings.savingsAmount)
     }
+    var stagedUseDST by remember(settings.useDST) { mutableStateOf(settings.useDST) }
+    var stagedWeekStartDay by remember(settings.weekStartDay) { mutableStateOf(settings.weekStartDay) }
+    var stagedReminderHour by remember(settings.reminderHour) { mutableStateOf(settings.reminderHour) }
+    var stagedReminderMinute by remember(settings.reminderMinute) { mutableStateOf(settings.reminderMinute) }
     var keepForever by remember(settings.retentionMonths) {
         mutableStateOf(settings.retentionMonths <= RetentionPolicy.FOREVER)
     }
@@ -223,7 +228,11 @@ fun SettingsScreen(
         stagedReminderEnabled != settings.reminderEnabled ||
         stagedRetention != settings.retentionMonths ||
         stagedSavingsMode != settings.savingsMode ||
-        stagedSavingsAmount != settings.savingsAmount
+        stagedSavingsAmount != settings.savingsAmount ||
+        stagedUseDST != settings.useDST ||
+        stagedWeekStartDay != settings.weekStartDay ||
+        stagedReminderHour != settings.reminderHour ||
+        stagedReminderMinute != settings.reminderMinute
     val canSave = hasChanges && isBudgetValid && isPresetsValid && isOverrideValid
 
     val persist: suspend () -> Unit = persist@ {
@@ -244,9 +253,13 @@ fun SettingsScreen(
             themeMode = stagedTheme,
             widgetTheme = stagedWidgetTheme,
             reminderEnabled = stagedReminderEnabled,
+            reminderHour = stagedReminderHour,
+            reminderMinute = stagedReminderMinute,
             retentionMonths = stagedRetention,
             savingsMode = stagedSavingsMode,
-            savingsAmount = stagedSavingsAmount
+            savingsAmount = stagedSavingsAmount,
+            useDST = stagedUseDST,
+            weekStartDay = stagedWeekStartDay
         )
         val removed = viewModel.saveSettingsAndPrune(fullSettings)
         snackbarHostState.showSnackbar(
@@ -359,14 +372,25 @@ fun SettingsScreen(
                     onAmountChange = { stagedSavingsAmount = it }
                 )
                 Spacer(modifier = Modifier.height(12.dp))
-                DSTSection()
-                    Spacer(modifier = Modifier.height(12.dp))
+                DSTSection(
+                    enabled = stagedUseDST,
+                    onEnabledChange = { stagedUseDST = it }
+                )
+                Spacer(modifier = Modifier.height(12.dp))
+                WeekStartSection(
+                    day = stagedWeekStartDay,
+                    onDayChange = { stagedWeekStartDay = it }
+                )
             }
 
             CollapsibleSection("Data & Maintenance") {
                 ReminderSection(
                     enabled = stagedReminderEnabled,
-                    onEnabledChange = onReminderChange
+                    onEnabledChange = onReminderChange,
+                    hour = stagedReminderHour,
+                    onHourChange = { stagedReminderHour = it },
+                    minute = stagedReminderMinute,
+                    onMinuteChange = { stagedReminderMinute = it }
                 )
                 Spacer(modifier = Modifier.height(12.dp))
                 RetentionSection(
@@ -904,13 +928,17 @@ private fun WeekendSection(
 @Composable
 private fun ReminderSection(
     enabled: Boolean,
-    onEnabledChange: (Boolean) -> Unit
+    onEnabledChange: (Boolean) -> Unit,
+    hour: Int,
+    onHourChange: (Int) -> Unit,
+    minute: Int,
+    onMinuteChange: (Int) -> Unit
 ) {
     Column(modifier = Modifier.fillMaxWidth()) {
         SectionHeader("Tracking reminder")
         Spacer(modifier = Modifier.height(3.dp))
         HelperText(
-            "At 11 PM on the last day of your budget period, get a reminder if no " +
+            "At the configured time on the last day of your budget period, get a reminder if no " +
                 "expenses were logged and your budget was above zero"
         )
         Spacer(modifier = Modifier.height(8.dp))
@@ -933,6 +961,43 @@ private fun ReminderSection(
                 "The message covers both cases: a forgotten expense, or a budget you " +
                     "meant to set to zero. A zero budget is never reminded."
             )
+            Spacer(modifier = Modifier.height(8.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Reminder time",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.weight(1f)
+                )
+                Row {
+                    OutlinedTextField(
+                        value = hour.toString(),
+                        onValueChange = {
+                            val parsed = it.trim().toIntOrNull()
+                            if (parsed != null && parsed in 0..23) onHourChange(parsed)
+                        },
+                        label = { Text("Hour") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        modifier = Modifier.width(56.dp).padding(end = 4.dp)
+                    )
+                    OutlinedTextField(
+                        value = minute.toString(),
+                        onValueChange = {
+                            val parsed = it.trim().toIntOrNull()
+                            if (parsed != null && parsed in 0..59) onMinuteChange(parsed)
+                        },
+                        label = { Text("Min") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        modifier = Modifier.width(56.dp).padding(start = 4.dp)
+                    )
+                }
+            }
         }
     }
 }
@@ -986,15 +1051,90 @@ private fun SavingsSection(
 }
 
 @Composable
-private fun DSTSection() {
+private fun DSTSection(
+    enabled: Boolean,
+    onEnabledChange: (Boolean) -> Unit
+) {
     Column(modifier = Modifier.fillMaxWidth()) {
         SectionHeader("Daylight saving time")
         Spacer(modifier = Modifier.height(3.dp))
         HelperText(
             "Day boundaries use calendar-aware logic, so 23- and 25-hour days " +
-                "during DST transitions are handled correctly. The stored " +
-                "preference is kept for compatibility; day boundaries are always calendar-based."
+                "during DST transitions are handled correctly. Turn off to use " +
+                "simple 24-hour arithmetic instead."
         )
+        Spacer(modifier = Modifier.height(8.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "Use calendar-aware day boundaries",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.weight(1f)
+            )
+            Switch(checked = enabled, onCheckedChange = onEnabledChange)
+        }
+    }
+}
+
+@Composable
+private fun WeekStartSection(
+    day: Int,
+    onDayChange: (Int) -> Unit
+) {
+    Column(modifier = Modifier.fillMaxWidth()) {
+        SectionHeader("Start of week")
+        Spacer(modifier = Modifier.height(3.dp))
+        HelperText(
+            "Choose which day your weekly budget period starts on. " +
+                "Some regions start the week on Sunday, others on Monday."
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "Week starts on",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.weight(1f)
+            )
+            val dayName = when (day) {
+                1 -> "Monday"
+                2 -> "Tuesday"
+                3 -> "Wednesday"
+                4 -> "Thursday"
+                5 -> "Friday"
+                6 -> "Saturday"
+                7 -> "Sunday"
+                else -> "Monday"
+            }
+            OutlinedTextField(
+                value = dayName,
+                onValueChange = {
+                    val parsed = when (it) {
+                        "Monday" -> 1
+                        "Tuesday" -> 2
+                        "Wednesday" -> 3
+                        "Thursday" -> 4
+                        "Friday" -> 5
+                        "Saturday" -> 6
+                        "Sunday" -> 7
+                        else -> null
+                    }
+                    if (parsed != null) onDayChange(parsed)
+                },
+                label = { Text("Day") },
+                singleLine = true,
+                readOnly = true,
+                modifier = Modifier.width(140.dp)
+            )
+        }
     }
 }
 

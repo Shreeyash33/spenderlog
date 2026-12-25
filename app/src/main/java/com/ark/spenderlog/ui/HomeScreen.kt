@@ -173,7 +173,7 @@ fun HomeScreen(
             item {
                 GlassCard(contentPadding = PaddingValues(16.dp)) {
                     Text(
-                        text = "New here? Open the menu (â˜°) for a step-by-step Guide.",
+                        text = "New here? Open the menu (\u2630) for a step-by-step Guide.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )

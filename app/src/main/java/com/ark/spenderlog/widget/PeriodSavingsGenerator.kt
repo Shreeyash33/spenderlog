@@ -8,7 +8,7 @@ import com.ark.spenderlog.data.BudgetPeriodEntity
 import com.ark.spenderlog.data.Settings
 import com.ark.spenderlog.data.SavingsEntity
 import com.ark.spenderlog.util.periodBudget
-import kotlinx.coroutines.flow.first
+import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -18,15 +18,18 @@ internal data class PeriodSavingsResult(val processed: Int, val inserted: Int)
 
 private enum class PeriodOutcome { INSERTED, ALREADY_PRESENT }
 
-internal fun periodStartFor(mode: BudgetMode, date: LocalDate): LocalDate = when (mode) {
+internal fun periodStartFor(mode: BudgetMode, date: LocalDate, weekStartDay: Int = 1): LocalDate = when (mode) {
     BudgetMode.DAILY -> date
-    BudgetMode.WEEKLY -> date.with(TemporalAdjusters.previousOrSame(java.time.DayOfWeek.MONDAY))
+    BudgetMode.WEEKLY -> date.with(TemporalAdjusters.previousOrSame(DayOfWeek.of(weekStartDay.coerceIn(1, 7))))
     BudgetMode.MONTHLY -> date.withDayOfMonth(1)
 }
 
-internal fun periodEndFor(mode: BudgetMode, date: LocalDate): LocalDate = when (mode) {
+internal fun periodEndFor(mode: BudgetMode, date: LocalDate, weekStartDay: Int = 1): LocalDate = when (mode) {
     BudgetMode.DAILY -> date
-    BudgetMode.WEEKLY -> date.with(TemporalAdjusters.nextOrSame(java.time.DayOfWeek.SUNDAY))
+    BudgetMode.WEEKLY -> {
+        val endDay = if (weekStartDay == 1) 7 else weekStartDay - 1
+        date.with(TemporalAdjusters.nextOrSame(DayOfWeek.of(endDay.coerceIn(1, 7))))
+    }
     BudgetMode.MONTHLY -> date.withDayOfMonth(date.lengthOfMonth())
 }
 
@@ -66,7 +69,7 @@ internal suspend fun reconcileMissedPeriodSavings(
     val lastRaw = container.settingsRepository.lastSavingsPeriodEnd.first()
 
     val ends: List<LocalDate> = if (lastRaw == 0L) {
-        listOf(periodEndFor(mode, yesterday)).filter { it.isBefore(through) }
+        listOf(periodEndFor(mode, yesterday, settings.weekStartDay)).filter { it.isBefore(through) }
     } else {
         val lastProcessed = Instant.ofEpochMilli(lastRaw).atZone(zone).toLocalDate()
         val effectiveLast = if (lastProcessed.isAfter(yesterday)) yesterday else lastProcessed
@@ -93,7 +96,7 @@ private suspend fun generateSavingsForPeriodEnd(
     zone: ZoneId,
     settings: Settings
 ): PeriodOutcome {
-    val startDate = periodStartFor(mode, endDate)
+    val startDate = periodStartFor(mode, endDate, settings.weekStartDay)
     val startMillis = startDate.atStartOfDay(zone).toInstant().toEpochMilli()
     val endMillis = endOfDayMillis(endDate, zone)
 
