@@ -1,5 +1,6 @@
 package com.example.budgetwidget.data
 
+import androidx.room.withTransaction
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -70,12 +71,15 @@ object RetentionPolicy {
 
     /** Prunes both expenditure and savings, returning the combined number of removed records. */
     suspend fun pruneExpired(
+        database: AppDatabase,
         transactionDao: TransactionDao,
         savingsDao: SavingsDao,
         months: Long,
         nowMillis: Long = System.currentTimeMillis()
     ): Int {
         val cutoff = cutoffMillis(months, nowMillis) ?: return 0
-        return transactionDao.deleteOlderThan(cutoff) + savingsDao.deleteOlderThan(cutoff)
+        return database.withTransaction {
+            transactionDao.deleteOlderThan(cutoff) + savingsDao.deleteOlderThan(cutoff)
+        }
     }
 }

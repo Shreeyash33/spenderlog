@@ -33,6 +33,7 @@ class DailyRefreshReceiver : BroadcastReceiver() {
                 val container = AppContainer.getInstance(appContext)
                 val months = container.settingsRepository.retentionMonths.first()
                 RetentionPolicy.pruneExpired(
+                    container.database,
                     container.transactionDao,
                     container.savingsDao,
                     months

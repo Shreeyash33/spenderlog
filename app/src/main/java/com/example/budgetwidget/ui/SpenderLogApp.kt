@@ -280,6 +280,7 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
     suspend fun pruneExpiredData(): Int {
         val months = container.settingsRepository.retentionMonths.first()
         val removed = RetentionPolicy.pruneExpired(
+            container.database,
             container.transactionDao,
             container.savingsDao,
             months
@@ -385,6 +386,7 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
                 container.transactionDao.insertAll(toInsert)
                 val months = container.settingsRepository.retentionMonths.first()
                 val removed = RetentionPolicy.pruneExpired(
+                    container.database,
                     container.transactionDao,
                     container.savingsDao,
                     months

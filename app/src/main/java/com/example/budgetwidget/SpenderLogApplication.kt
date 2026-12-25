@@ -22,6 +22,7 @@ class SpenderLogApplication : Application() {
             container.database
             val months = container.settingsRepository.retentionMonths.first()
             RetentionPolicy.pruneExpired(
+                container.database,
                 container.transactionDao,
                 container.savingsDao,
                 months
