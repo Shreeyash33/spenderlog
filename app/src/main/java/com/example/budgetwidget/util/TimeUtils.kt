@@ -21,6 +21,14 @@ fun dayStartMillis(offsetDays: Int = 0): Long {
     return startOfDay
 }
 
+fun dayStartMillisForDate(date: LocalDate, zone: ZoneId = ZoneId.systemDefault()): Long {
+    return date.atStartOfDay(zone).toInstant().toEpochMilli()
+}
+
+fun dayEndMillisForDate(date: LocalDate, zone: ZoneId = ZoneId.systemDefault()): Long {
+    return date.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli() - 1
+}
+
 fun dayEndMillis(offsetDays: Int = 0, useDST: Boolean = false): Long {
     return if (useDST) {
         // Calendar-aware: end of day in the system time zone (handles 23/25-hour DST days).

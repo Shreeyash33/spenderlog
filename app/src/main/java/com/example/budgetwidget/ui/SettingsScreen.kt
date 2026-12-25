@@ -149,9 +149,6 @@ fun SettingsScreen(
     var stagedSavingsAmount by remember(settings.savingsAmount) {
         mutableStateOf(settings.savingsAmount)
     }
-    var stagedUseDST by remember(settings.useDST) {
-        mutableStateOf(settings.useDST)
-    }
     var keepForever by remember(settings.retentionMonths) {
         mutableStateOf(settings.retentionMonths <= RetentionPolicy.FOREVER)
     }
@@ -226,40 +223,39 @@ fun SettingsScreen(
         stagedReminderEnabled != settings.reminderEnabled ||
         stagedRetention != settings.retentionMonths ||
         stagedSavingsMode != settings.savingsMode ||
-        stagedSavingsAmount != settings.savingsAmount ||
-        stagedUseDST != settings.useDST
+        stagedSavingsAmount != settings.savingsAmount
     val canSave = hasChanges && isBudgetValid && isPresetsValid && isOverrideValid
 
-    val persist: suspend () -> Unit = {
+    val persist: suspend () -> Unit = persist@ {
         val budget = parsedBudget
-        if (budget != null) {
-            viewModel.saveCurrencySymbol(currencyText)
-            viewModel.saveBudgetLimit(budget)
-            viewModel.savePresets(presetsText)
-            viewModel.saveBudgetMode(selectedMode.name)
-            viewModel.saveBudgetControl(stagedControl)
-            parsedA?.let { viewModel.saveBudgetA(it) }
-            parsedB?.let { viewModel.saveBudgetB(it) }
-            parsedC?.let { viewModel.saveBudgetC(it) }
-            viewModel.saveNoBudgetDays(serializeNoBudgetDays(stagedNoBudgetDays))
-            viewModel.saveWeekendDays(stagedWeekendDays.sorted().joinToString(","))
-            viewModel.saveWeekendNoBudget(stagedWeekendNoBudget)
-            viewModel.saveThemeMode(stagedTheme)
-            viewModel.saveWidgetTheme(stagedWidgetTheme)
-            viewModel.saveReminderEnabled(stagedReminderEnabled)
-            viewModel.saveRetentionMonths(stagedRetention)
-            viewModel.saveSavingsMode(stagedSavingsMode)
-            viewModel.saveSavingsAmount(stagedSavingsAmount)
-            viewModel.saveUseDST(stagedUseDST)
-            val removed = viewModel.pruneExpiredData()
-            snackbarHostState.showSnackbar(
-                if (removed > 0) {
-                    "Saved · removed $removed old ${if (removed == 1) "record" else "records"}"
-                } else {
-                    "Saved"
-                }
-            )
-        }
+        if (budget == null) return@persist
+        val fullSettings = settings.copy(
+            currencySymbol = currencyText,
+            budgetLimit = budget,
+            presets = presetsText,
+            budgetMode = selectedMode.name,
+            budgetControl = stagedControl,
+            budgetA = parsedA ?: settings.budgetA,
+            budgetB = parsedB ?: settings.budgetB,
+            budgetC = parsedC ?: settings.budgetC,
+            noBudgetDays = serializeNoBudgetDays(stagedNoBudgetDays),
+            weekendDays = stagedWeekendDays.sorted().joinToString(","),
+            weekendNoBudget = stagedWeekendNoBudget,
+            themeMode = stagedTheme,
+            widgetTheme = stagedWidgetTheme,
+            reminderEnabled = stagedReminderEnabled,
+            retentionMonths = stagedRetention,
+            savingsMode = stagedSavingsMode,
+            savingsAmount = stagedSavingsAmount
+        )
+        val removed = viewModel.saveSettingsAndPrune(fullSettings)
+        snackbarHostState.showSnackbar(
+            if (removed > 0) {
+                "Saved · removed $removed old ${if (removed == 1) "record" else "records"}"
+            } else {
+                "Saved"
+            }
+        )
     }
 
     val requestSave: () -> Unit = {
@@ -363,10 +359,8 @@ fun SettingsScreen(
                     onAmountChange = { stagedSavingsAmount = it }
                 )
                 Spacer(modifier = Modifier.height(12.dp))
-                DSTSection(
-                    enabled = stagedUseDST,
-                    onEnabledChange = { stagedUseDST = it }
-                )
+                DSTSection()
+                    Spacer(modifier = Modifier.height(12.dp))
             }
 
             CollapsibleSection("Data & Maintenance") {
@@ -992,34 +986,15 @@ private fun SavingsSection(
 }
 
 @Composable
-private fun DSTSection(
-    enabled: Boolean,
-    onEnabledChange: (Boolean) -> Unit
-) {
+private fun DSTSection() {
     Column(modifier = Modifier.fillMaxWidth()) {
         SectionHeader("Daylight saving time")
         Spacer(modifier = Modifier.height(3.dp))
         HelperText(
-            "When on, date and day-boundary calculations use calendar-aware logic, " +
-                "which handles 23- and 25-hour days during DST transitions. " +
-                "When off (default), simple 24-hour arithmetic is used."
+            "Day boundaries use calendar-aware logic, so 23- and 25-hour days " +
+                "during DST transitions are handled correctly. The stored " +
+                "preference is kept for compatibility; day boundaries are always calendar-based."
         )
-        Spacer(modifier = Modifier.height(8.dp))
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = "Daylight saving time",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.weight(1f),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            Switch(checked = enabled, onCheckedChange = onEnabledChange)
-        }
     }
 }
 

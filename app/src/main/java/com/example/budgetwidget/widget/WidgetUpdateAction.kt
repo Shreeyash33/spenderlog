@@ -9,18 +9,52 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
-/** Serializes widget operations so rapid button taps don't lose transactions. */
+/** Serializes widget write operations so rapid taps don't lose transactions. */
 internal val widgetOpMutex = Mutex()
+
+/** Serializes widget refreshes so overlapping requests never clobber one another. */
+internal val widgetRefreshMutex = Mutex()
+
+private var refreshing = false
+private var pendingRefresh = false
+private val refreshGate = Mutex()
 
 fun updateWidget(context: Context) {
     CoroutineScope(Dispatchers.IO).launch {
-        widgetOpMutex.withLock {
-            refreshAllWidgets(context.applicationContext)
-        }
+        refreshAllWidgetsSafely(context.applicationContext)
     }
 }
 
-internal suspend fun refreshAllWidgets(context: Context) {
+internal suspend fun refreshAllWidgetsSafely(context: Context) {
+    refreshGate.withLock {
+        if (refreshing) {
+            pendingRefresh = true
+            return@withLock
+        }
+        refreshing = true
+    }
+    try {
+        do {
+            widgetRefreshMutex.withLock {
+                refreshAllWidgetsUnlocked(context)
+            }
+            val loopAgain = refreshGate.withLock {
+                if (pendingRefresh) {
+                    pendingRefresh = false
+                    true
+                } else {
+                    refreshing = false
+                    false
+                }
+            }
+        } while (loopAgain)
+    } catch (e: Exception) {
+        refreshGate.withLock { refreshing = false }
+        throw e
+    }
+}
+
+internal suspend fun refreshAllWidgetsUnlocked(context: Context) {
     val data = gatherWidgetData(context)
     val manager = AppWidgetManager.getInstance(context)
     refreshRefreshWidgets(context, manager, data)

@@ -14,7 +14,7 @@ import com.example.budgetwidget.AppContainer
 import com.example.budgetwidget.MainActivity
 import com.example.budgetwidget.R
 import com.example.budgetwidget.data.BudgetMode
-import com.example.budgetwidget.util.dayEndMillis
+import com.example.budgetwidget.util.dayEndMillisForDate
 import com.example.budgetwidget.util.formatMoney
 import com.example.budgetwidget.util.isBudgetPeriodEnd
 import com.example.budgetwidget.util.periodBudget
@@ -25,6 +25,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneId
 
 class TrackingReminderReceiver : BroadcastReceiver() {
@@ -36,7 +37,10 @@ class TrackingReminderReceiver : BroadcastReceiver() {
             try {
                 val container = AppContainer.getInstance(appContext)
                 val settings = container.settingsRepository.observeSettings().first()
-                if (!settings.reminderEnabled) return@launch
+                if (!settings.reminderEnabled) {
+                    TrackingReminderScheduler.cancel(appContext)
+                    return@launch
+                }
 
                 TrackingReminderScheduler.schedule(context)
 
@@ -54,7 +58,7 @@ class TrackingReminderReceiver : BroadcastReceiver() {
 
                 val override = container.settingsRepository.dayBudgetOverride.first()
                 val budget = periodBudget(settings, override, now)
-                val logged = container.transactionDao.getBetween(periodStart, dayEndMillis(0, settings.useDST)).size
+                val logged = container.transactionDao.countBetween(periodStart, dayEndMillisForDate(today))
                 if (!shouldRemind(isPeriodEnd = true, budget = budget, loggedCount = logged)) return@launch
 
                 createChannel(manager)

@@ -28,7 +28,7 @@ class BudgetSetterWidgetReceiver : AppWidgetProvider() {
         CoroutineScope(Dispatchers.IO).launch {
             try {
                 widgetOpMutex.withLock {
-                    refreshAllWidgets(appContext)
+                    refreshAllWidgetsSafely(appContext)
                 }
             } finally {
                 pendingResult.finish()
@@ -49,7 +49,7 @@ class BudgetSetterWidgetReceiver : AppWidgetProvider() {
         CoroutineScope(Dispatchers.IO).launch {
             try {
                 widgetOpMutex.withLock {
-                    refreshAllWidgets(appContext)
+                    refreshAllWidgetsSafely(appContext)
                 }
             } finally {
                 pendingResult.finish()

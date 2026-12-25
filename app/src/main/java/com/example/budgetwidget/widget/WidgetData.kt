@@ -4,15 +4,15 @@ import android.content.Context
 import com.example.budgetwidget.data.DayBudgetOverride
 import com.example.budgetwidget.data.Settings
 import com.example.budgetwidget.getAppContainer
-import com.example.budgetwidget.util.dayEndMillis
+import com.example.budgetwidget.util.dayEndMillisForDate
 import com.example.budgetwidget.util.dayStartMillis
 import kotlinx.coroutines.flow.first
+import java.time.LocalDate
 
 internal data class WidgetData(
     val settings: Settings,
     val dayOverride: DayBudgetOverride?,
-    val spentToday: Double,
-    val useDST: Boolean
+    val spentToday: Double
 )
 
 internal suspend fun gatherWidgetData(context: Context): WidgetData {
@@ -20,7 +20,7 @@ internal suspend fun gatherWidgetData(context: Context): WidgetData {
     val settings = container.settingsRepository.observeSettings().first()
     val dayOverride = container.settingsRepository.dayBudgetOverride.first()
     val spentToday = container.transactionDao.sumBetween(
-        dayStartMillis(0), dayEndMillis(0, settings.useDST)
+        dayStartMillis(0), dayEndMillisForDate(LocalDate.now())
     )
-    return WidgetData(settings, dayOverride, spentToday, settings.useDST)
+    return WidgetData(settings, dayOverride, spentToday)
 }

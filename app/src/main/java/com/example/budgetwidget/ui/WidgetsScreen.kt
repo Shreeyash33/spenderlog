@@ -50,11 +50,12 @@ import com.example.budgetwidget.ui.theme.GlassHeader
 import com.example.budgetwidget.ui.theme.HelperText
 import com.example.budgetwidget.ui.theme.SectionHeader
 import com.example.budgetwidget.util.WidgetButtonSize
-import com.example.budgetwidget.util.dayBudget
-import com.example.budgetwidget.util.dayEndMillis
+import com.example.budgetwidget.util.dayEndMillisForDate
 import com.example.budgetwidget.util.dayStartMillis
+import com.example.budgetwidget.data.DayBudgetOverride
 import com.example.budgetwidget.util.formatMoney
 import com.example.budgetwidget.util.parsePresetButtons
+import com.example.budgetwidget.util.periodBudget
 import com.example.budgetwidget.util.periodStartMillis
 import com.example.budgetwidget.widget.ANALYTICS_FALLBACK_DP
 import com.example.budgetwidget.widget.BUDGET_SETTER_FALLBACK_DP
@@ -68,6 +69,7 @@ import com.example.budgetwidget.widget.planButtons
 import com.example.budgetwidget.widget.planButtonsWithManualSize
 import com.example.budgetwidget.widget.widgetCustomColorArgb
 import com.example.budgetwidget.widget.widgetPalette
+import java.time.LocalDate
 import kotlin.math.roundToInt
 
 /**
@@ -577,7 +579,8 @@ private fun AnalyticsPreview(
     settings: Settings,
     transactions: List<TransactionEntity>,
     size: PreviewSize,
-    colors: PreviewColors
+    colors: PreviewColors,
+    dayOverride: DayBudgetOverride? = null
 ) {
     val mode = BudgetMode.fromString(settings.budgetMode)
     val start: Long
@@ -586,18 +589,14 @@ private fun AnalyticsPreview(
         BudgetMode.DAILY -> {
             val dayStart = dayStartMillis(0)
             start = dayStart
-            budget = dayBudget(settings, dayStart, null, settings.installedAt)
+            budget = periodBudget(settings, dayOverride, System.currentTimeMillis())
         }
-        BudgetMode.WEEKLY -> {
-            start = periodStartMillis("WEEKLY")
-            budget = settings.budgetLimit
-        }
-        BudgetMode.MONTHLY -> {
-            start = periodStartMillis("MONTHLY")
-            budget = settings.budgetLimit
+        BudgetMode.WEEKLY, BudgetMode.MONTHLY -> {
+            start = periodStartMillis(mode.name)
+            budget = periodBudget(settings, dayOverride, System.currentTimeMillis())
         }
     }
-    val end = dayEndMillis(0, settings.useDST)
+    val end = dayEndMillisForDate(LocalDate.now())
     val spent = transactions.filter { it.timestamp in start..end }.sumOf { it.amount }
     val left = budget - spent
 

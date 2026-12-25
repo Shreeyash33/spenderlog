@@ -47,8 +47,8 @@ class InternalTransactionReceiver : AppWidgetProvider() {
                         )
                     )
                 }
-                // Refresh widgets outside the lock so other taps aren't blocked.
-                refreshAllWidgets(appContext)
+                // Refresh widgets outside the write lock so taps are not blocked.
+                refreshAllWidgetsSafely(appContext)
             } catch (e: Exception) {
                 Log.e("InternalTransactionReceiver", "Failed to insert preset transaction", e)
             } finally {

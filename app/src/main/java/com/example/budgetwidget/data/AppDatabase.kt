@@ -9,7 +9,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 
 @Database(
     entities = [TransactionEntity::class, SavingsEntity::class, BudgetPeriodEntity::class],
-    version = 4,
+    version = 5,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -71,6 +71,27 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `savings` ADD COLUMN `origin` TEXT")
+                db.execSQL("ALTER TABLE `savings` ADD COLUMN `generatedPeriodStart` INTEGER")
+                db.execSQL("ALTER TABLE `savings` ADD COLUMN `generatedPeriodType` TEXT")
+                db.execSQL(
+                    "DELETE FROM `budget_periods` WHERE id NOT IN (" +
+                        "SELECT MAX(id) FROM `budget_periods` GROUP BY `periodStart`, `periodType`)"
+                )
+                db.execSQL(
+                    "CREATE UNIQUE INDEX IF NOT EXISTS `index_budget_periods_periodStart_periodType` " +
+                        "ON `budget_periods` (`periodStart`, `periodType`)"
+                )
+                db.execSQL(
+                    "CREATE UNIQUE INDEX IF NOT EXISTS " +
+                        "`index_savings_origin_generatedPeriodStart_generatedPeriodType` " +
+                        "ON `savings` (`origin`, `generatedPeriodStart`, `generatedPeriodType`)"
+                )
+            }
+        }
+
         @Volatile
         private var INSTANCE: AppDatabase? = null
 
@@ -81,7 +102,7 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     "expense_tracker.db"
                 )
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
                     .build()
                     .also { INSTANCE = it }
             }

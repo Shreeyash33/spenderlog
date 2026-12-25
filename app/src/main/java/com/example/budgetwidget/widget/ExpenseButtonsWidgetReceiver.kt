@@ -29,7 +29,7 @@ class ExpenseButtonsWidgetReceiver : AppWidgetProvider() {
         CoroutineScope(Dispatchers.IO).launch {
             try {
                 widgetOpMutex.withLock {
-                    refreshAllWidgets(context.applicationContext)
+                    refreshAllWidgetsSafely(context.applicationContext)
                 }
             } finally {
                 pendingResult.finish()
@@ -49,7 +49,7 @@ class ExpenseButtonsWidgetReceiver : AppWidgetProvider() {
         CoroutineScope(Dispatchers.IO).launch {
             try {
                 widgetOpMutex.withLock {
-                    refreshAllWidgets(context.applicationContext)
+                    refreshAllWidgetsSafely(context.applicationContext)
                 }
             } finally {
                 pendingResult.finish()

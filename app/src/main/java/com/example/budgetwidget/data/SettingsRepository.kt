@@ -90,6 +90,7 @@ class SettingsRepository(private val context: Context) {
         val KEY_SAVINGS_MODE = stringPreferencesKey("savings_mode")
         val KEY_SAVINGS_AMOUNT = doublePreferencesKey("savings_amount")
         val KEY_USE_DST = booleanPreferencesKey("use_dst")
+        val KEY_LAST_SAVINGS_PERIOD_END = longPreferencesKey("last_savings_period_end")
     }
 
     val currencySymbol: Flow<String> = context.dataStore.data.map { prefs ->
@@ -200,6 +201,10 @@ class SettingsRepository(private val context: Context) {
 
     val useDST: Flow<Boolean> = context.dataStore.data.map { prefs ->
         prefs[Keys.KEY_USE_DST] ?: false
+    }
+
+    val lastSavingsPeriodEnd: Flow<Long> = context.dataStore.data.map { prefs ->
+        prefs[Keys.KEY_LAST_SAVINGS_PERIOD_END] ?: 0L
     }
 
     val savingsAmount: Flow<Double> = context.dataStore.data.map { prefs ->
@@ -352,6 +357,47 @@ class SettingsRepository(private val context: Context) {
     suspend fun setUseDST(value: Boolean) {
         context.dataStore.edit { prefs ->
             prefs[Keys.KEY_USE_DST] = value
+        }
+    }
+
+    suspend fun saveSettings(settings: Settings) {
+        val installedAt = if (settings.installedAt == Long.MAX_VALUE) {
+            System.currentTimeMillis()
+        } else {
+            settings.installedAt
+        }
+        context.dataStore.edit { prefs ->
+            prefs[Keys.KEY_CURRENCY] = settings.currencySymbol
+            prefs[Keys.KEY_BUDGET_MODE] = settings.budgetMode
+            prefs[Keys.KEY_BUDGET_LIMIT] = settings.budgetLimit
+            prefs[Keys.KEY_PRESETS] = settings.presets
+            prefs[Keys.KEY_INSTALLED_AT] = installedAt
+            prefs[Keys.KEY_NO_BUDGET_DAYS] = settings.noBudgetDays
+            prefs[Keys.KEY_WEEKEND_DAYS] = settings.weekendDays
+            prefs[Keys.KEY_WEEKEND_NO_BUDGET] = settings.weekendNoBudget
+            prefs[Keys.KEY_THEME_MODE] = settings.themeMode
+            prefs[Keys.KEY_BUDGET_CONTROL] = settings.budgetControl
+            prefs[Keys.KEY_BUDGET_A] = settings.budgetA
+            prefs[Keys.KEY_BUDGET_B] = settings.budgetB
+            prefs[Keys.KEY_BUDGET_C] = settings.budgetC
+            prefs[Keys.KEY_WIDGET_COLOR_LIGHT] = settings.widgetColorLight
+            prefs[Keys.KEY_WIDGET_COLOR_DARK] = settings.widgetColorDark
+            prefs[Keys.KEY_WIDGET_THEME] = settings.widgetTheme
+            prefs[Keys.KEY_WIDGET_BUTTON_WIDTH_DP] = settings.widgetButtonWidthDp
+            prefs[Keys.KEY_WIDGET_BUTTON_HEIGHT_DP] = settings.widgetButtonHeightDp
+            prefs[Keys.KEY_RETENTION_MONTHS] = RetentionPolicy.normalizeMonths(settings.retentionMonths)
+            prefs[Keys.KEY_PROFILE_NAME] = settings.profileName
+            prefs[Keys.KEY_TRACKING_START_MILLIS] = settings.trackingStartMillis
+            prefs[Keys.KEY_REMINDER_ENABLED] = settings.reminderEnabled
+            prefs[Keys.KEY_SAVINGS_MODE] = settings.savingsMode
+            prefs[Keys.KEY_SAVINGS_AMOUNT] = settings.savingsAmount
+            prefs[Keys.KEY_USE_DST] = settings.useDST
+        }
+    }
+
+    suspend fun setLastSavingsPeriodEnd(periodStart: Long) {
+        context.dataStore.edit { prefs ->
+            prefs[Keys.KEY_LAST_SAVINGS_PERIOD_END] = periodStart
         }
     }
 

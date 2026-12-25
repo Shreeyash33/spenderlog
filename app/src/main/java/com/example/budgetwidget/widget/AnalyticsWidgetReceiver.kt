@@ -10,10 +10,11 @@ import android.widget.RemoteViews
 import com.example.budgetwidget.R
 import com.example.budgetwidget.data.BudgetMode
 import com.example.budgetwidget.getAppContainer
-import com.example.budgetwidget.util.dayBudget
-import com.example.budgetwidget.util.dayEndMillis
+import com.example.budgetwidget.util.dayEndMillisForDate
 import com.example.budgetwidget.util.dayStartMillis
 import com.example.budgetwidget.util.formatMoney
+import com.example.budgetwidget.util.periodBudget
+import com.example.budgetwidget.util.periodStartMillis
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -79,25 +80,28 @@ private suspend fun buildAnalyticsWidget(
 ): RemoteViews {
     val settings = data.settings
     val mode = BudgetMode.fromString(settings.budgetMode)
-    val today = LocalDate.now()
+    val now = System.currentTimeMillis()
     val zone = ZoneId.systemDefault()
     val start: Long
     val budget: Double
     when (mode) {
         BudgetMode.DAILY -> {
             start = dayStartMillis(0)
-            budget = dayBudget(settings, dayStartMillis(0), data.dayOverride, settings.installedAt)
+            budget = periodBudget(settings, data.dayOverride, now)
         }
-        BudgetMode.WEEKLY -> {
-            start = today.with(DayOfWeek.MONDAY).atStartOfDay(zone).toInstant().toEpochMilli()
-            budget = settings.budgetLimit
-        }
-        BudgetMode.MONTHLY -> {
-            start = today.withDayOfMonth(1).atStartOfDay(zone).toInstant().toEpochMilli()
-            budget = settings.budgetLimit
+        BudgetMode.WEEKLY, BudgetMode.MONTHLY -> {
+            start = periodStartMillis(mode.name, now)
+            budget = periodBudget(settings, data.dayOverride, now)
         }
     }
-    val spent = if (mode == BudgetMode.DAILY) spentToday else getAppContainer(context).transactionDao.sumBetween(start, dayEndMillis(0, data.useDST))
+    val spent = if (mode == BudgetMode.DAILY) {
+        spentToday
+    } else {
+        getAppContainer(context).transactionDao.sumBetween(
+            start,
+            dayEndMillisForDate(LocalDate.now(zone))
+        )
+    }
     val savingsAmount = when (settings.savingsMode) {
         "DEDUCT" -> settings.savingsAmount.coerceAtLeast(0.0)
         else -> 0.0
@@ -129,7 +133,6 @@ private suspend fun buildAnalyticsWidget(
         veryNarrow -> "L $symbol ${formatMoney(left)}"
         else -> "Left $symbol ${formatMoney(left)}"
     }
-    val palette = widgetPalette(context)
     val views = RemoteViews(context.packageName, R.layout.analytics_widget)
     views.setTextViewText(R.id.widget_line_a, lineA)
     views.setTextViewText(R.id.widget_line_b, lineB)

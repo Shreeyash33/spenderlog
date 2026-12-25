@@ -3,6 +3,8 @@ package com.example.budgetwidget.data
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.ByteArrayInputStream
+import java.nio.charset.StandardCharsets
 
 class TransactionCsvTest {
 
@@ -88,11 +90,44 @@ class TransactionCsvTest {
     }
 
     @Test
-    fun decodeHandlesNegativeTimestamps() {
+    fun decodeRejectsNegativeTimestamps() {
         val parsed = decodeCsv("timestamp,amount\n-100,5.0\n")
 
+        assertEquals(1, parsed.invalid)
+        assertTrue(parsed.rows.isEmpty())
+    }
+
+    @Test
+    fun decodeRejectsNaNAmount() {
+        val parsed = decodeCsv("timestamp,amount\n100,NaN\n")
+
+        assertEquals(1, parsed.invalid)
+        assertTrue(parsed.rows.isEmpty())
+    }
+
+    @Test
+    fun decodeRejectsInfiniteAmount() {
+        val parsed = decodeCsv("timestamp,amount\n100,Infinity\n")
+
+        assertEquals(1, parsed.invalid)
+        assertTrue(parsed.rows.isEmpty())
+    }
+
+    @Test
+    fun decodeAcceptsEpochStart() {
+        val parsed = decodeCsv("timestamp,amount\n0,5.0\n")
+
         assertEquals(0, parsed.invalid)
-        assertEquals(listOf(-100L to 5.0), parsed.rows)
+        assertEquals(listOf(0L to 5.0), parsed.rows)
+    }
+
+    @Test
+    fun readCsvTextRespectsSizeLimit() {
+        val small = "a,b\n1,2\n".toByteArray(java.nio.charset.StandardCharsets.UTF_8)
+        assertEquals("a,b\n1,2\n", readCsvText(java.io.ByteArrayInputStream(small), 100))
+
+        val over = ("x," + "a".repeat(1000) + "\n").toByteArray(java.nio.charset.StandardCharsets.UTF_8)
+        assertEquals(null, readCsvText(java.io.ByteArrayInputStream(over), 10))
     }
 
     @Test

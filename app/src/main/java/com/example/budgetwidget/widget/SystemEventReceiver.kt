@@ -19,7 +19,7 @@ class SystemEventReceiver : BroadcastReceiver() {
         val appContext = context.applicationContext
         CoroutineScope(Dispatchers.IO).launch {
             try {
-                refreshAllWidgets(appContext)
+                refreshAllWidgetsSafely(appContext)
             } finally {
                 pendingResult.finish()
             }

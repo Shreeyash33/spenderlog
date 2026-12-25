@@ -41,7 +41,7 @@ class InternalBudgetSetterReceiver : AppWidgetProvider() {
                     val container = getAppContainer(appContext)
                     if (container.settingsRepository.budgetControl.first() == "OVERRIDE") {
                         container.settingsRepository.setDayBudgetOverride(value)
-                        refreshAllWidgets(appContext)
+                        refreshAllWidgetsSafely(appContext)
                     }
                 }
             } catch (e: Exception) {

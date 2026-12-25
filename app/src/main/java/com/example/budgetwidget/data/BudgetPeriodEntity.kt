@@ -7,7 +7,11 @@ import androidx.room.PrimaryKey
 /** The budget amount for a single budget period (day, week, or month). */
 @Entity(
     tableName = "budget_periods",
-    indices = [Index("periodStart"), Index("periodType")]
+    indices = [
+        Index("periodStart"),
+        Index("periodType"),
+        Index(value = ["periodStart", "periodType"], unique = true)
+    ]
 )
 data class BudgetPeriodEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,

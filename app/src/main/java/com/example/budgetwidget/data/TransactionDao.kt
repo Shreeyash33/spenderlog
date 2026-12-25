@@ -53,6 +53,9 @@ interface TransactionDao {
     @Query("SELECT COUNT(*) FROM transactions WHERE timestamp BETWEEN :start AND :end")
     suspend fun countBetween(start: Long, end: Long): Int
 
+    @Query("SELECT EXISTS(SELECT 1 FROM transactions WHERE timestamp = :timestamp AND amount = :amount)")
+    suspend fun exists(timestamp: Long, amount: Double): Boolean
+
     @Insert
     @Transaction
     suspend fun insertAll(items: List<TransactionEntity>)

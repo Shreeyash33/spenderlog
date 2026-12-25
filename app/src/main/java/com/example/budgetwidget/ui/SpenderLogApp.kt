@@ -79,6 +79,7 @@ import com.example.budgetwidget.data.Settings
 import com.example.budgetwidget.data.TransactionEntity
 import com.example.budgetwidget.data.decodeCsv
 import com.example.budgetwidget.data.encodeCsv
+import com.example.budgetwidget.data.readCsvText
 import com.example.budgetwidget.ui.theme.AppBackground
 import com.example.budgetwidget.ui.theme.GlassDivider
 import com.example.budgetwidget.ui.theme.GlassHeader
@@ -86,6 +87,9 @@ import com.example.budgetwidget.ui.theme.GlassPalette
 import com.example.budgetwidget.ui.theme.LocalGlassPalette
 import com.example.budgetwidget.util.dayEndMillis
 import com.example.budgetwidget.util.dayStartMillis
+import com.example.budgetwidget.widget.TrackingReminderScheduler
+import com.example.budgetwidget.util.dayEndMillisForDate
+import com.example.budgetwidget.util.dayStartMillisForDate
 import com.example.budgetwidget.widget.updateWidget
 import kotlinx.coroutines.Dispatchers
 import androidx.room.withTransaction
@@ -94,6 +98,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import java.io.BufferedReader
 import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneId
 
 /** Maximum CSV import size to avoid out-of-memory on very large files. */
@@ -124,23 +129,57 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
     }
 
     suspend fun saveBudgetPeriod(amount: Double, periodStart: Long, periodType: String) {
-        container.budgetPeriodDao.insert(
-            BudgetPeriodEntity(amount = amount, periodStart = periodStart, periodType = periodType)
-        )
+        upsertBudgetPeriod(amount, periodStart, periodType, 0L)
         refreshWidget()
     }
 
     suspend fun updateBudgetPeriod(id: Long, amount: Double, periodStart: Long, periodType: String) {
-        if (id == 0L) {
-            container.budgetPeriodDao.insert(
-                BudgetPeriodEntity(amount = amount, periodStart = periodStart, periodType = periodType)
-            )
-        } else {
-            container.budgetPeriodDao.update(
-                BudgetPeriodEntity(id = id, amount = amount, periodStart = periodStart, periodType = periodType)
-            )
-        }
+        upsertBudgetPeriod(amount, periodStart, periodType, id)
         refreshWidget()
+    }
+
+    private suspend fun upsertBudgetPeriod(
+        amount: Double,
+        periodStart: Long,
+        periodType: String,
+        id: Long
+    ) {
+        container.database.withTransaction {
+            val existing = container.budgetPeriodDao.getByPeriod(periodStart, periodType)
+            if (existing != null) {
+                if (existing.id == id) {
+                    container.budgetPeriodDao.update(
+                        BudgetPeriodEntity(id = id, amount = amount, periodStart = periodStart, periodType = periodType)
+                    )
+                } else {
+                    container.budgetPeriodDao.update(
+                        BudgetPeriodEntity(
+                            id = existing.id,
+                            amount = amount,
+                            periodStart = periodStart,
+                            periodType = periodType
+                        )
+                    )
+                    when { id != 0L && id != existing.id -> container.budgetPeriodDao.deleteById(id); else -> Unit }
+                }
+            } else {
+                val byId: BudgetPeriodEntity? = when { id == 0L -> null; else -> container.budgetPeriodDao.getById(id) }
+                if (byId == null) {
+                    container.budgetPeriodDao.insert(
+                        BudgetPeriodEntity(amount = amount, periodStart = periodStart, periodType = periodType)
+                    )
+                } else {
+                    container.budgetPeriodDao.update(
+                        BudgetPeriodEntity(
+                            id = id,
+                            amount = amount,
+                            periodStart = periodStart,
+                            periodType = periodType
+                        )
+                    )
+                }
+            }
+        }
     }
 
     suspend fun deleteBudgetPeriod(budgetPeriod: BudgetPeriodEntity) {
@@ -253,6 +292,11 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
 
     suspend fun saveReminderEnabled(value: Boolean) {
         container.settingsRepository.setReminderEnabled(value)
+        if (value) {
+            TrackingReminderScheduler.schedule(container.appContext)
+        } else {
+            TrackingReminderScheduler.cancel(container.appContext)
+        }
     }
 
     suspend fun saveSavingsMode(value: String) {
@@ -277,6 +321,23 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
     }
 
     /** Deletes everything past the saved retention window; returns how many records were removed. */
+    suspend fun saveAllSettings(settings: Settings) {
+        container.settingsRepository.saveSettings(settings)
+    }
+
+    suspend fun saveSettingsAndPrune(settings: Settings): Int {
+        container.settingsRepository.saveSettings(settings)
+        val months = container.settingsRepository.retentionMonths.first()
+        val removed = RetentionPolicy.pruneExpired(
+            container.database,
+            container.transactionDao,
+            container.savingsDao,
+            months
+        )
+        refreshWidget()
+        return removed
+    }
+
     suspend fun pruneExpiredData(): Int {
         val months = container.settingsRepository.retentionMonths.first()
         val removed = RetentionPolicy.pruneExpired(
@@ -362,25 +423,33 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
                     dataStatus = "Import failed"
                     return@launch
                 }
-                val size = container.appContext.contentResolver.openInputStream(uri)?.use { it.available() } ?: 0
-                if (size > MAX_IMPORT_BYTES) {
+                val text = input.use { readCsvText(it, MAX_IMPORT_BYTES) }
+                if (text == null) {
                     dataStatus = "Import failed: file too large"
                     return@launch
                 }
-                val text = input.use { it.bufferedReader().readText() }
                 val parsed = decodeCsv(text)
                 if (parsed.invalid > 0 && parsed.rows.isEmpty()) {
                     dataStatus = "Import failed: no valid rows found (${parsed.invalid} invalid)"
                     return@launch
                 }
-                var imported = 0
+                val seen = mutableSetOf<Pair<Long, Double>>()
                 val toInsert = mutableListOf<TransactionEntity>()
+                var skipped = 0
                 for ((timestamp, amount) in parsed.rows) {
+                    val key = timestamp to amount
+                    if (!seen.add(key)) {
+                        skipped++
+                        continue
+                    }
+                    if (container.transactionDao.exists(timestamp, amount)) {
+                        skipped++
+                        continue
+                    }
                     toInsert.add(TransactionEntity(amount = amount, timestamp = timestamp))
-                    imported++
                 }
                 if (toInsert.isEmpty()) {
-                    dataStatus = "Imported $imported, ${parsed.invalid} invalid"
+                    dataStatus = "Imported 0, skipped $skipped duplicate(s), ${parsed.invalid} invalid"
                     return@launch
                 }
                 container.transactionDao.insertAll(toInsert)
@@ -393,7 +462,7 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
                 )
                 refreshWidget()
                 val removedNote = if (removed > 0) ", removed $removed old" else ""
-                dataStatus = "Imported $imported, ${parsed.invalid} invalid$removedNote"
+                dataStatus = "Imported ${toInsert.size}, skipped $skipped duplicate(s), ${parsed.invalid} invalid$removedNote"
             } catch (e: Exception) {
                 dataStatus = "Import failed: ${e.message}"
             }
@@ -404,22 +473,16 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
         updateWidget(container.appContext)
     }
 
-    suspend fun getSpentToday(useDST: Boolean): Double {
-        val start = dayStartMillis(0)
-        val end = dayEndMillis(0, useDST)
-        return getDaySum(start, end)
+    suspend fun getSpentToday(): Double {
+        val zone = ZoneId.systemDefault()
+        val today = LocalDate.now(zone)
+        return getDaySum(dayStartMillisForDate(today, zone), dayEndMillisForDate(today, zone))
     }
 
-    suspend fun getSpentForDay(timestamp: Long, useDST: Boolean): Double {
+    suspend fun getSpentForDay(timestamp: Long): Double {
         val zone = ZoneId.systemDefault()
         val date = Instant.ofEpochMilli(timestamp).atZone(zone).toLocalDate()
-        val start = date.atStartOfDay(zone).toInstant().toEpochMilli()
-        val end = if (useDST) {
-            date.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli() - 1
-        } else {
-            start + 86_400_000L - 1
-        }
-        return getDaySum(start, end)
+        return getDaySum(dayStartMillisForDate(date, zone), dayEndMillisForDate(date, zone))
     }
 
     companion object {

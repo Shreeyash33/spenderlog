@@ -1,5 +1,11 @@
 package com.example.budgetwidget.data
 
+import java.io.ByteArrayOutputStream
+import java.io.InputStream
+
+const val MIN_IMPORT_TIMESTAMP = 0L
+const val MAX_IMPORT_TIMESTAMP = Long.MAX_VALUE - 86_400_000L
+
 fun encodeCsv(rows: List<TransactionEntity>): String {
     val sorted = rows.sortedBy { it.timestamp }
     val builder = StringBuilder("timestamp,amount")
@@ -32,7 +38,9 @@ fun decodeCsv(text: String): ParsedCsv {
         }
         val timestamp = cells[0].toLongOrNull()
         val amount = cells[1].toDoubleOrNull()
-        if (timestamp == null || amount == null) {
+        if (timestamp == null || amount == null || !amount.isFinite() ||
+            timestamp < MIN_IMPORT_TIMESTAMP || timestamp > MAX_IMPORT_TIMESTAMP
+        ) {
             invalid++
             continue
         }
@@ -47,4 +55,19 @@ private fun cleanCell(cell: String): String {
         value = value.substring(1, value.length - 1).trim()
     }
     return value
+}
+
+/** Reads at most [maxBytes] bytes; returns null when the stream is larger than the limit. */
+fun readCsvText(input: InputStream, maxBytes: Long): String? {
+    val out = ByteArrayOutputStream(maxBytes.coerceAtMost(Int.MAX_VALUE.toLong()).toInt())
+    val buffer = ByteArray(8192)
+    var total = 0L
+    while (true) {
+        val read = input.read(buffer)
+        if (read == -1) break
+        total += read
+        if (total > maxBytes) return null
+        out.write(buffer, 0, read)
+    }
+    return out.toString(Charsets.UTF_8)
 }
