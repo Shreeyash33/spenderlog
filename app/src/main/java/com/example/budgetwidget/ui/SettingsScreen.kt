@@ -289,7 +289,7 @@ fun SettingsScreen(
         ) {
             GlassHeader(title = "Settings", subtitle = "Budgets, appearance and how long data stays")
 
-            CollapsibleSection("Budget", initiallyExpanded = true) {
+            CollapsibleSection("Budget", initiallyExpanded = false) {
                 BudgetSection(
                     selectedMode = selectedMode,
                     onModeSelected = { selectedMode = it },
@@ -1375,7 +1375,7 @@ private fun trimNumber(value: Double): String {
 @Composable
 fun CollapsibleSection(
     title: String,
-    initiallyExpanded: Boolean = true,
+    initiallyExpanded: Boolean = false,
     content: @Composable () -> Unit
 ) {
     var expanded by remember { mutableStateOf(initiallyExpanded) }

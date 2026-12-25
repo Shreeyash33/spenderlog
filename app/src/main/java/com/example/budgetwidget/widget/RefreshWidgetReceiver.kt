@@ -73,7 +73,9 @@ private fun buildRefreshWidget(context: Context, data: WidgetData): RemoteViews 
         applyWireframeBackground(views, R.id.widget_refresh_root, widgetCustomColorArgb(context, data.settings))
         views.setInt(R.id.widget_refresh_icon, "setColorFilter", wireframeTextColor(context))
     } else {
+        views.setInt(R.id.widget_refresh_root, "setBackgroundResource", R.drawable.widget_card_bg)
         applyWidgetBackground(views, widgetCustomColorArgb(context, data.settings))
+        views.setInt(R.id.widget_refresh_icon, "setColorFilter", 0)
     }
     return views
 }

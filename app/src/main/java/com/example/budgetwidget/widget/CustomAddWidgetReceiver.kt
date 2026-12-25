@@ -87,7 +87,10 @@ private fun buildCustomAddWidget(
         views.setTextColor(R.id.widget_custom_add_title, wireframeTextColor(context))
         views.setTextColor(R.id.widget_custom_add_action, wireframeTextColor(context))
     } else {
+        views.setInt(R.id.widget_custom_add_root, "setBackgroundResource", R.drawable.widget_card_bg)
         applyWidgetBackground(views, widgetCustomColorArgb(context, data.settings))
+        views.setTextColor(R.id.widget_custom_add_title, context.getColor(R.color.widget_muted))
+        views.setTextColor(R.id.widget_custom_add_action, context.getColor(R.color.widget_on_surface))
     }
     return views
 }

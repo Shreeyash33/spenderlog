@@ -121,7 +121,9 @@ private fun buildBudgetSetterWidget(
         applyWireframeBackground(views, R.id.widget_root, widgetCustomColorArgb(context, data.settings))
         views.setTextColor(R.id.widget_budget_title, wireframeTextColor(context))
     } else {
+        views.setInt(R.id.widget_root, "setBackgroundResource", R.drawable.widget_card_bg)
         applyWidgetBackground(views, widgetCustomColorArgb(context, data.settings))
+        views.setTextColor(R.id.widget_budget_title, context.getColor(R.color.widget_on_surface))
     }
     return views
 }

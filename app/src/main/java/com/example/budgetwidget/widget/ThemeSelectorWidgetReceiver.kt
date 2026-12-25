@@ -96,6 +96,7 @@ private fun buildThemeSelectorWidget(context: Context, widgetTheme: String, sett
     if (widgetTheme == "monochrome wireframe") {
         applyWireframeBackground(views, R.id.widget_theme_selector_root, widgetCustomColorArgb(context, settings))
     } else {
+        views.setInt(R.id.widget_theme_selector_root, "setBackgroundResource", R.drawable.widget_card_bg)
         applyWidgetBackground(views, null)
     }
     return views

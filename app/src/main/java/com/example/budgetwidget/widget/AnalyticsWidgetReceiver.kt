@@ -165,7 +165,11 @@ private suspend fun buildAnalyticsWidget(
         views.setTextColor(R.id.widget_line_b, wireframeTextColor(context))
         views.setTextColor(R.id.widget_line_c, if (left < 0) wireframeExpenseColor(context) else wireframeTextColor(context))
     } else {
+        views.setInt(R.id.widget_root, "setBackgroundResource", R.drawable.widget_card_bg)
         applyWidgetBackground(views, widgetCustomColorArgb(context, settings))
+        views.setTextColor(R.id.widget_line_a, context.getColor(R.color.widget_on_surface))
+        views.setTextColor(R.id.widget_line_b, context.getColor(R.color.widget_on_surface))
+        views.setTextColor(R.id.widget_line_c, context.getColor(R.color.widget_on_surface))
     }
     return views
 }

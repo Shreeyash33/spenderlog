@@ -74,6 +74,7 @@ private fun buildButtonSizeWidget(context: Context, data: WidgetData): RemoteVie
     if (data.settings.widgetTheme == "monochrome wireframe") {
         applyWireframeBackground(views, R.id.widget_button_size_root, widgetCustomColorArgb(context, data.settings))
     } else {
+        views.setInt(R.id.widget_button_size_root, "setBackgroundResource", R.drawable.widget_card_bg)
         applyWidgetBackground(views, widgetCustomColorArgb(context, data.settings))
     }
     return views

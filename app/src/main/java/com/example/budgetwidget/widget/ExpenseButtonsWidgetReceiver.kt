@@ -137,7 +137,10 @@ private fun buildExpenseButtonsWidget(
         views.setTextColor(R.id.widget_expense_title, wireframeTextColor(context))
         views.setTextColor(R.id.widget_no_presets, wireframeTextColor(context))
     } else {
+        views.setInt(R.id.widget_root, "setBackgroundResource", R.drawable.widget_card_bg)
         applyWidgetBackground(views, widgetCustomColorArgb(context, data.settings))
+        views.setTextColor(R.id.widget_expense_title, context.getColor(R.color.widget_on_surface))
+        views.setTextColor(R.id.widget_no_presets, context.getColor(R.color.widget_muted))
     }
     return views
 }
