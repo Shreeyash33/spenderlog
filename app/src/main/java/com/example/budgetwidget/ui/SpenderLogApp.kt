@@ -88,6 +88,7 @@ import com.example.budgetwidget.util.dayEndMillis
 import com.example.budgetwidget.util.dayStartMillis
 import com.example.budgetwidget.widget.updateWidget
 import kotlinx.coroutines.Dispatchers
+import androidx.room.withTransaction
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -296,7 +297,9 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
 
     /** Deletes every expenditure and saving; returns how many records were removed. */
     suspend fun deleteAllData(): Int {
-        val removed = container.transactionDao.deleteAll() + container.savingsDao.deleteAll()
+        val removed = container.database.withTransaction {
+            container.transactionDao.deleteAll() + container.savingsDao.deleteAll()
+        }
         if (removed > 0) refreshWidget()
         dataStatus = "Deleted $removed ${recordNoun(removed)}"
         return removed
@@ -304,8 +307,10 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
 
     /** Deletes expenditure and savings in an inclusive millisecond range. */
     suspend fun deleteDataInRange(start: Long, end: Long): Int {
-        val removed = container.transactionDao.deleteBetween(start, end) +
-            container.savingsDao.deleteBetween(start, end)
+        val removed = container.database.withTransaction {
+            container.transactionDao.deleteBetween(start, end) +
+                container.savingsDao.deleteBetween(start, end)
+        }
         if (removed > 0) refreshWidget()
         dataStatus = "Deleted $removed ${recordNoun(removed)}"
         return removed
