@@ -3,10 +3,16 @@
     android:height="24dp"
     android:viewportWidth="24"
     android:viewportHeight="24">
+    <!-- Brush head (wider at top) -->
     <path
         android:fillColor="@color/wireframe_text"
-        android:pathData="M10,4 L14,4 L14,10 L10,10 Z" />
+        android:pathData="M7,2 L17,2 L15,10 L9,10 Z" />
+    <!-- Handle (narrow, extends down) -->
     <path
         android:fillColor="@color/wireframe_text"
         android:pathData="M11,10 L13,10 L13,22 L11,22 Z" />
+    <!-- Bristles detail -->
+    <path
+        android:fillColor="@color/wireframe_text"
+        android:pathData="M9,10 L15,10 L14,12 L10,12 Z" />
 </vector>

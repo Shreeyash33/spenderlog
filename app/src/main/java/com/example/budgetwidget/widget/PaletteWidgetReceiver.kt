@@ -73,9 +73,12 @@ private fun buildPaletteWidget(context: Context, data: WidgetData): RemoteViews 
     )
     views.setOnClickPendingIntent(R.id.widget_palette_root, pendingIntent)
     if (data.settings.widgetTheme == "monochrome wireframe") {
-        views.setInt(R.id.widget_palette_root, "setBackgroundResource", R.drawable.widget_wireframe_bg)
-        views.setViewVisibility(R.id.widget_bg_overlay, View.GONE)
+        views.setInt(R.id.widget_palette_root, "setBackgroundResource", R.drawable.widget_wireframe_border_bg)
+        views.setViewVisibility(R.id.widget_bg_overlay, View.VISIBLE)
+        views.setInt(R.id.widget_bg_overlay, "setColorFilter", widgetCustomColorArgb(context, data.settings) ?: wireframeBgColor(context))
     } else {
+        views.setInt(R.id.widget_palette_root, "setBackgroundResource", R.drawable.widget_card_bg)
+        views.setViewVisibility(R.id.widget_bg_overlay, View.GONE)
         applyWidgetBackground(views, widgetCustomColorArgb(context, data.settings))
     }
     return views

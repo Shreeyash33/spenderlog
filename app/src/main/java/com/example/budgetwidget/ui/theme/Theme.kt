@@ -9,7 +9,10 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import com.example.budgetwidget.R
 import androidx.compose.ui.unit.sp
 
 private val LightColors = lightColorScheme(
@@ -68,30 +71,45 @@ private val DarkColors = darkColorScheme(
     onErrorContainer = Color(0xFFFFDAD6)
 )
 
+private val SpaceGrotesk = FontFamily(
+    Font(R.font.space_grotesk_regular, FontWeight.Normal),
+    Font(R.font.space_grotesk_regular, FontWeight.Medium),
+    Font(R.font.space_grotesk_regular, FontWeight.SemiBold),
+    Font(R.font.space_grotesk_bold, FontWeight.Bold)
+)
+
 private val AppTypography = Typography().let { base ->
     Typography(
         headlineMedium = base.headlineMedium.copy(
+            fontFamily = SpaceGrotesk,
             fontFeatureSettings = "tnum",
             fontWeight = FontWeight.Bold,
             fontSize = 30.sp,
             letterSpacing = (-0.5).sp
         ),
         headlineSmall = base.headlineSmall.copy(
+            fontFamily = SpaceGrotesk,
             fontFeatureSettings = "tnum",
             fontWeight = FontWeight.SemiBold
         ),
         titleLarge = base.titleLarge.copy(
+            fontFamily = SpaceGrotesk,
             fontFeatureSettings = "tnum",
             fontWeight = FontWeight.SemiBold
         ),
         titleMedium = base.titleMedium.copy(
+            fontFamily = SpaceGrotesk,
             fontFeatureSettings = "tnum",
             fontWeight = FontWeight.SemiBold
         ),
         labelSmall = base.labelSmall.copy(
+            fontFamily = SpaceGrotesk,
             fontWeight = FontWeight.Medium,
             letterSpacing = 0.6.sp
-        )
+        ),
+        bodyLarge = base.bodyLarge.copy(fontFamily = SpaceGrotesk),
+        bodyMedium = base.bodyMedium.copy(fontFamily = SpaceGrotesk),
+        bodySmall = base.bodySmall.copy(fontFamily = SpaceGrotesk)
     )
 }
 
