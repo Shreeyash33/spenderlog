@@ -43,3 +43,16 @@ internal fun applyWidgetBackground(views: RemoteViews, color: Int?) {
         views.setViewVisibility(R.id.widget_bg_overlay, View.VISIBLE)
     }
 }
+
+internal fun applyWireframeBackground(views: RemoteViews, rootViewId: Int, color: Int?) {
+    if (color == null) {
+        views.setInt(rootViewId, "setBackgroundResource", R.drawable.widget_wireframe_bg)
+        views.setViewVisibility(R.id.widget_bg_overlay, View.GONE)
+    } else {
+        views.setInt(rootViewId, "setBackgroundResource", R.drawable.widget_wireframe_border_bg)
+        views.setInt(R.id.widget_bg_overlay, "setImageResource", R.drawable.widget_wireframe_color_bg)
+        views.setInt(R.id.widget_bg_overlay, "setColorFilter", color)
+        views.setViewVisibility(R.id.widget_bg_overlay, View.VISIBLE)
+        views.setViewPadding(R.id.widget_bg_overlay, 2, 2, 2, 2)
+    }
+}

@@ -1053,7 +1053,7 @@ private fun WidgetThemeSection(
         HelperText("Choose how widgets look on your home screen")
         Spacer(modifier = Modifier.height(10.dp))
         SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-            widgetThemeOptions.forEachIndexed { index, (label, value) ->
+            widgetThemeOptions.forEachIndexed { index, (value, label) ->
                 SegmentedButton(
                     selected = stagedWidgetTheme == value,
                     onClick = { onWidgetThemeSelected(value) },

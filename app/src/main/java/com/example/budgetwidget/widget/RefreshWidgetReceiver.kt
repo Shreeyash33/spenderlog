@@ -70,8 +70,7 @@ private fun buildRefreshWidget(context: Context, data: WidgetData): RemoteViews 
     )
     views.setOnClickPendingIntent(R.id.widget_refresh_root, pendingIntent)
     if (data.settings.widgetTheme == "monochrome wireframe") {
-        views.setInt(R.id.widget_refresh_root, "setBackgroundResource", R.drawable.widget_wireframe_bg)
-        views.setViewVisibility(R.id.widget_bg_overlay, View.GONE)
+        applyWireframeBackground(views, R.id.widget_refresh_root, widgetCustomColorArgb(context, data.settings))
         views.setInt(R.id.widget_refresh_icon, "setColorFilter", wireframeTextColor(context))
     } else {
         applyWidgetBackground(views, widgetCustomColorArgb(context, data.settings))

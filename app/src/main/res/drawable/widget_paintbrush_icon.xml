@@ -3,16 +3,16 @@
     android:height="24dp"
     android:viewportWidth="24"
     android:viewportHeight="24">
-    <!-- Brush head (wider at top) -->
+    <!-- Handle -->
     <path
         android:fillColor="@color/wireframe_text"
-        android:pathData="M7,2 L17,2 L15,10 L9,10 Z" />
-    <!-- Handle (narrow, extends down) -->
+        android:pathData="M10,12 L14,12 L13,22 L11,22 Z" />
+    <!-- Ferrule (metal band) -->
     <path
         android:fillColor="@color/wireframe_text"
-        android:pathData="M11,10 L13,10 L13,22 L11,22 Z" />
-    <!-- Bristles detail -->
+        android:pathData="M8,9 L16,9 L16,12 L8,12 Z" />
+    <!-- Bristles -->
     <path
         android:fillColor="@color/wireframe_text"
-        android:pathData="M9,10 L15,10 L14,12 L10,12 Z" />
+        android:pathData="M7,2 L17,2 L16,9 L8,9 Z" />
 </vector>

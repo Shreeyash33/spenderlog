@@ -9,6 +9,7 @@ import android.os.Bundle
 import android.view.View
 import android.widget.RemoteViews
 import com.example.budgetwidget.R
+import com.example.budgetwidget.data.Settings
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -68,18 +69,19 @@ class ThemeSelectorWidgetReceiver : AppWidgetProvider() {
     }
 }
 
-internal fun refreshThemeSelectorWidgets(
+internal suspend fun refreshThemeSelectorWidgets(
     context: Context,
     manager: AppWidgetManager,
     settingsWidgetTheme: String
 ) {
-    val views = buildThemeSelectorWidget(context, settingsWidgetTheme)
+    val data = gatherWidgetData(context)
+    val views = buildThemeSelectorWidget(context, settingsWidgetTheme, data.settings)
     for (id in widgetIdsFor(context, manager, ThemeSelectorWidgetReceiver::class.java)) {
         manager.updateAppWidget(id, views)
     }
 }
 
-private fun buildThemeSelectorWidget(context: Context, widgetTheme: String): RemoteViews {
+private fun buildThemeSelectorWidget(context: Context, widgetTheme: String, settings: Settings): RemoteViews {
     val views = RemoteViews(context.packageName, R.layout.theme_selector_widget)
     val intent = Intent(context, ThemeSelectorWidgetReceiver::class.java).apply {
         action = ACTION_OPEN_THEME_SELECTOR
@@ -92,8 +94,7 @@ private fun buildThemeSelectorWidget(context: Context, widgetTheme: String): Rem
     )
     views.setOnClickPendingIntent(R.id.widget_theme_selector_root, pendingIntent)
     if (widgetTheme == "monochrome wireframe") {
-        views.setInt(R.id.widget_theme_selector_root, "setBackgroundResource", R.drawable.widget_wireframe_bg)
-        views.setViewVisibility(R.id.widget_bg_overlay, View.GONE)
+        applyWireframeBackground(views, R.id.widget_theme_selector_root, widgetCustomColorArgb(context, settings))
     } else {
         applyWidgetBackground(views, null)
     }

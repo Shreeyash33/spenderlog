@@ -160,8 +160,7 @@ private suspend fun buildAnalyticsWidget(
     views.setTextViewTextSize(R.id.widget_line_b, TypedValue.COMPLEX_UNIT_SP, baseSize)
     views.setTextViewTextSize(R.id.widget_line_c, TypedValue.COMPLEX_UNIT_SP, baseSize)
     if (data.settings.widgetTheme == "monochrome wireframe") {
-        views.setInt(R.id.widget_root, "setBackgroundResource", R.drawable.widget_wireframe_bg)
-        views.setViewVisibility(R.id.widget_bg_overlay, View.GONE)
+        applyWireframeBackground(views, R.id.widget_root, widgetCustomColorArgb(context, data.settings))
         views.setTextColor(R.id.widget_line_a, wireframeTextColor(context))
         views.setTextColor(R.id.widget_line_b, wireframeTextColor(context))
         views.setTextColor(R.id.widget_line_c, if (left < 0) wireframeExpenseColor(context) else wireframeTextColor(context))

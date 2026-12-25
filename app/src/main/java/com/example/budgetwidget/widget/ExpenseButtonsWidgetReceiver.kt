@@ -133,8 +133,7 @@ private fun buildExpenseButtonsWidget(
         wireframe = data.settings.widgetTheme == "monochrome wireframe"
     )
     if (data.settings.widgetTheme == "monochrome wireframe") {
-        views.setInt(R.id.widget_root, "setBackgroundResource", R.drawable.widget_wireframe_bg)
-        views.setViewVisibility(R.id.widget_bg_overlay, View.GONE)
+        applyWireframeBackground(views, R.id.widget_root, widgetCustomColorArgb(context, data.settings))
         views.setTextColor(R.id.widget_expense_title, wireframeTextColor(context))
         views.setTextColor(R.id.widget_no_presets, wireframeTextColor(context))
     } else {
